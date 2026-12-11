@@ -14,7 +14,14 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const money = n => '$' + Number(n || 0).toLocaleString('es-MX');
-const dISO = off => { const d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.toISOString().slice(0, 10); };
+const dISO = off => {
+  const d = new Date();
+  d.setDate(d.getDate() + (off || 0));
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 const fmtDate = iso => { if (!iso) return '—'; const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }); };
 const fmtDateShort = iso => { if (!iso) return '—'; const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }); };
 const timeAgo = ts => { const s = (Date.now() - ts) / 1000; if (s < 60) return 'ahora'; if (s < 3600) return 'hace ' + Math.floor(s / 60) + ' min'; if (s < 86400) return 'hace ' + Math.floor(s / 3600) + ' h'; return 'hace ' + Math.floor(s / 86400) + ' días'; };
@@ -42,6 +49,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.modal-o
 
 /* ---------- Base de datos (localStorage) ---------- */
 const DB_KEY = 'cds_db_v1';
+const SCHEMA_KEY = 'cds_schema_version';
+const SCHEMA_VERSION = 2;
+const DEMO_PASSWORDS = {
+  'admin@colmenares.com': 'Admin123!',
+  'moderador@colmenares.com': 'Mod123!',
+  'paciente@demo.com': 'Demo123!',
+  'roberto@mail.com': 'Demo123!',
+  'fer@mail.com': 'Demo123!'
+};
 const DEFAULT_COVERS = [
   'https://images.unsplash.com/photo-1629909615184-74f495363b67?auto=format&fit=crop&w=1600&q=80',
   'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1600&q=80',
@@ -66,15 +82,15 @@ function mkUser(o) {
   }, o);
 }
 function seedDB() {
-  const admin = mkUser({ id: 'u_admin', name: 'Dra. Mariana Colmenares', email: 'admin@colmenares.com', pass: 'Admin123!', role: 'admin', phone: '3531120025', birth: '1988-05-14', avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=200&q=80', referralCode: 'ADMIN1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Directora clínica', bio: 'Directora de Colmenares Dental Studio.' } });
-  const mod = mkUser({ id: 'u_mod', name: 'Carlos Mendoza', email: 'moderador@colmenares.com', pass: 'Mod123!', role: 'moderador', phone: '3531120025', birth: '1992-03-02', avatar: 'https://i.pravatar.cc/150?img=12', referralCode: 'MODERA1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Coordinador de pacientes' } });
-  const pac = mkUser({ id: 'u_pac', name: 'Ana María Torres', email: 'paciente@demo.com', pass: 'Demo123!', role: 'paciente', phone: '3535550147', birth: '1995-07-21', avatar: 'https://i.pravatar.cc/150?img=47', referralCode: 'ANA2024', createdAt: Date.now() - 400 * 864e5,
+  const admin = mkUser({ id: 'u_admin', name: 'Dra. Mariana Colmenares', email: 'admin@colmenares.com', pass: '', role: 'admin', phone: '3531120025', birth: '1988-05-14', avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=200&q=80', referralCode: 'ADMIN1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Directora clínica', bio: 'Directora de Colmenares Dental Studio.' } });
+  const mod = mkUser({ id: 'u_mod', name: 'Carlos Mendoza', email: 'moderador@colmenares.com', pass: '', role: 'moderador', phone: '3531120025', birth: '1992-03-02', avatar: 'https://i.pravatar.cc/150?img=12', referralCode: 'MODERA1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Coordinador de pacientes' } });
+  const pac = mkUser({ id: 'u_pac', name: 'Ana María Torres', email: 'paciente@demo.com', pass: '', role: 'paciente', phone: '3535550147', birth: '1995-07-21', avatar: 'https://i.pravatar.cc/150?img=47', referralCode: 'ANA2024', createdAt: Date.now() - 400 * 864e5,
     profile: { ...mkProfile(), lastName: 'Torres Vega', nickname: 'Anita', gender: 'Femenino', city: 'Pajacuarán', colony: 'Centro', job: 'Maestra', bio: '¡Hola! Cuidando mi sonrisa en Colmenares Dental Studio. 😁', interests: 'Lectura, cocina, senderismo' },
     medical: { ...mkMedical(), allergies: 'Penicilina', reason: 'Limpieza de rutina' },
     emergency: { name: 'Luis Torres', relation: 'Padre', phone: '3535550199' },
     coupons: [{ code: 'BIENVENIDA10', pct: 10, expires: dISO(60), used: false }] });
-  const pac2 = mkUser({ id: 'u_pac2', name: 'Roberto Salinas', email: 'roberto@mail.com', pass: 'Demo123!', role: 'paciente', phone: '3535550111', birth: '1980-01-30', avatar: 'https://i.pravatar.cc/150?img=13', referralCode: 'ROBERTO1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Comerciante', bio: 'Paciente frecuente del consultorio.' } });
-  const pac3 = mkUser({ id: 'u_pac3', name: 'Fernanda López', email: 'fer@mail.com', pass: 'Demo123!', role: 'paciente', phone: '3535550122', birth: '2001-11-05', avatar: 'https://i.pravatar.cc/150?img=44', referralCode: 'FER2024', profile: { ...mkProfile(), city: '2 de Abril', job: 'Estudiante', bio: 'En tratamiento de ortodoncia.' } });
+  const pac2 = mkUser({ id: 'u_pac2', name: 'Roberto Salinas', email: 'roberto@mail.com', pass: '', role: 'paciente', phone: '3535550111', birth: '1980-01-30', avatar: 'https://i.pravatar.cc/150?img=13', referralCode: 'ROBERTO1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Comerciante', bio: 'Paciente frecuente del consultorio.' } });
+  const pac3 = mkUser({ id: 'u_pac3', name: 'Fernanda López', email: 'fer@mail.com', pass: '', role: 'paciente', phone: '3535550122', birth: '2001-11-05', avatar: 'https://i.pravatar.cc/150?img=44', referralCode: 'FER2024', profile: { ...mkProfile(), city: '2 de Abril', job: 'Estudiante', bio: 'En tratamiento de ortodoncia.' } });
   const services = [
     { id: 's1', name: 'Limpieza dental', desc: 'Profilaxis completa con ultrasonido, pulido y aplicación de flúor para prevenir caries y sarro.', icon: 'fa-sparkles', price: 600, duration: 45, postCare: 'Evita alimentos muy fríos o calientes durante 24 h. Cepilla suavemente y usa enjuague sin alcohol.' },
     { id: 's2', name: 'Blanqueamiento', desc: 'Blanqueamiento dental profesional que aclara hasta 8 tonos en una sola sesión, sin dañar el esmalte.', icon: 'fa-sun', price: 2500, duration: 60, postCare: 'Evita café, vino tinto y tabaco por 48 h. Puede haber sensibilidad temporal.' },
@@ -190,7 +206,43 @@ function seedDB() {
   };
 }
 let DB;
-try { DB = JSON.parse(localStorage.getItem(DB_KEY)) || seedDB(); } catch (e) { DB = seedDB(); }
+function backupCorruptStorage(raw) {
+  try {
+    const backupKey = `${DB_KEY}_corrupto_${Date.now()}`;
+    localStorage.setItem(backupKey, raw);
+  } catch (e) {}
+}
+function validateDatabaseShape(value) {
+  return !!value && typeof value === 'object' && Array.isArray(value.users) &&
+    Array.isArray(value.appointments) && value.settings && typeof value.settings === 'object';
+}
+function migrateDatabase(value) {
+  const fromVersion = Number(value.schemaVersion || 1);
+  if (fromVersion < 2) {
+    value.schemaVersion = 2;
+    value.logs = Array.isArray(value.logs) ? value.logs : [];
+    value.settings = value.settings || {};
+    value.settings.schemaVersion = 2;
+  }
+  return value;
+}
+try {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    if (!validateDatabaseShape(parsed)) throw new Error('Estructura de datos inválida');
+    DB = migrateDatabase(parsed);
+  } else {
+    DB = seedDB();
+  }
+} catch (e) {
+  const raw = (() => { try { return localStorage.getItem(DB_KEY) || ''; } catch (error) { return ''; } })();
+  if (raw) backupCorruptStorage(raw);
+  DB = seedDB();
+  toast('Se recuperó una copia segura porque los datos locales estaban dañados.', 'warn');
+}
+DB.schemaVersion = SCHEMA_VERSION;
+localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION));
 function ensureDBDefaults() {
   const s = DB.settings || {};
   if (!Array.isArray(DB.beforeAfter) || !DB.beforeAfter.length) {
@@ -269,8 +321,84 @@ function openGalleryByIdx(i) {
   if (g) openLightbox(g, `Galería del consultorio #${i + 1}`);
 }
 const safeHtml = html => String(html || '').replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '').replace(/\son\w+='[^']*'/gi, '').replace(/javascript:/gi, '');
-function saveDB() { try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) { toast('No se pudo guardar: almacenamiento lleno. Elimina fotos antiguas o exporta un respaldo.', 'error'); } }
+function saveDB() {
+  try {
+    DB.schemaVersion = SCHEMA_VERSION;
+    localStorage.setItem(DB_KEY, JSON.stringify(DB));
+    localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION));
+  } catch (e) {
+    toast('No se pudo guardar: almacenamiento lleno. Elimina fotos antiguas o exporta un respaldo.', 'error');
+  }
+}
+function randomHex(bytes = 16) {
+  const values = crypto.getRandomValues(new Uint8Array(bytes));
+  return Array.from(values, value => value.toString(16).padStart(2, '0')).join('');
+}
+async function derivePassword(password, saltHex, iterations = 100000) {
+  const encoder = new TextEncoder();
+  const salt = new Uint8Array(saltHex.match(/.{1,2}/g).map(hex => parseInt(hex, 16)));
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({
+    name: 'PBKDF2',
+    hash: 'SHA-256',
+    salt,
+    iterations
+  }, key, 256);
+  return Array.from(new Uint8Array(bits), value => value.toString(16).padStart(2, '0')).join('');
+}
+async function setUserPassword(user, password) {
+  const salt = randomHex();
+  user.passwordSalt = salt;
+  user.passwordIterations = 100000;
+  user.passwordHash = await derivePassword(password, salt, user.passwordIterations);
+  delete user.pass;
+}
+async function verifyUserPassword(user, password) {
+  if (user.passwordHash && user.passwordSalt) {
+    const hash = await derivePassword(password, user.passwordSalt, user.passwordIterations || 100000);
+    return hash === user.passwordHash;
+  }
+  if (user.pass) {
+    const match = user.pass === password;
+    if (match) await setUserPassword(user, password);
+    return match;
+  }
+  const demoPassword = DEMO_PASSWORDS[user.email?.toLowerCase()];
+  if (demoPassword) {
+    await setUserPassword(user, demoPassword);
+    return password === demoPassword;
+  }
+  return false;
+}
+async function migratePasswordStorage() {
+  let changed = false;
+  for (const user of DB.users || []) {
+    if (user.passwordHash && user.passwordSalt) continue;
+    const password = user.pass || DEMO_PASSWORDS[user.email?.toLowerCase()];
+    if (password) {
+      await setUserPassword(user, password);
+      changed = true;
+    }
+  }
+  if (changed) saveDB();
+}
+window.addEventListener('load', () => {
+  migratePasswordStorage().catch(() => {
+    toast('No fue posible completar la protección de contraseñas local.', 'warn');
+  });
+});
 function log(action) { DB.logs.unshift({ id: uid(), user: currentUser ? currentUser.name : 'Sistema', action, ts: Date.now() }); DB.logs = DB.logs.slice(0, 300); saveDB(); }
+window.addEventListener('error', event => {
+  try {
+    log(`Error global: ${event.message || 'Error de ejecución'}`);
+  } catch (e) {}
+});
+window.addEventListener('unhandledrejection', event => {
+  try {
+    const reason = event.reason?.message || String(event.reason || 'Promesa rechazada');
+    log(`Promesa rechazada: ${reason}`);
+  } catch (e) {}
+});
 function notify(userId, text, icon = 'fa-bell', apptId = null) { DB.notifications.unshift({ id: uid(), userId, text, icon, apptId, ts: Date.now(), read: false }); saveDB(); renderNotifs(); }
 function containsBanned(text) { const t = (text || '').toLowerCase(); return DB.bannedWords.some(w => w && t.includes(w.toLowerCase())); }
 function renderSkeleton(el) {
@@ -699,7 +827,7 @@ $('#loginEmail').addEventListener('blur', e => { if (e.target.value.trim()) fiel
 $('#cfgNewPass')?.addEventListener('input', e => pwMeter($('#cfgPwBar'), null, e.target.value));
 function fieldValid(input, ok) { input.classList.toggle('err', !ok); input.closest('.field')?.classList.toggle('invalid', !ok); return ok; }
 const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-const phoneOk = v => (v || '').replace(/\D/g, '').length >= 10;
+const phoneOk = v => (v || '').replace(/\D/g, '').length === 10;
 
 $('#btnLogin').addEventListener('click', () => openModal('loginModal'));
 $('#btnLoginM').addEventListener('click', () => { $('#mobileMenu').classList.remove('open'); openModal('loginModal'); });
@@ -709,7 +837,7 @@ $('#linkToRegister').addEventListener('click', e => { e.preventDefault(); closeM
 $('#linkToLogin').addEventListener('click', e => { e.preventDefault(); closeModal('registerModal'); openModal('loginModal'); });
 $('#linkForgot').addEventListener('click', e => { e.preventDefault(); closeModal('loginModal'); openModal('forgotModal'); });
 
-$('#loginForm').addEventListener('submit', e => {
+$('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   const email = $('#loginEmail').value.trim().toLowerCase(), pass = $('#loginPass').value;
   const err = $('#loginError'); err.style.display = 'none';
@@ -717,7 +845,8 @@ $('#loginForm').addEventListener('submit', e => {
   if (!fieldValid($('#loginPass'), pass.length > 0)) return;
   const u = DB.users.find(x => x.email.toLowerCase() === email);
   if (u && u.lockedUntil > Date.now()) { err.textContent = `Cuenta bloqueada temporalmente. Intenta de nuevo en ${Math.ceil((u.lockedUntil - Date.now()) / 60000)} min.`; err.style.display = 'block'; return; }
-  if (!u || u.pass !== pass) {
+  const passwordMatches = u ? await verifyUserPassword(u, pass) : false;
+  if (!u || !passwordMatches) {
     if (u) { u.failed = (u.failed || 0) + 1; const max = DB.settings.security.maxAttempts;
       if (u.failed >= max) { u.lockedUntil = Date.now() + DB.settings.security.lockMinutes * 60000; u.failed = 0; err.textContent = `Demasiados intentos fallidos. Cuenta bloqueada por ${DB.settings.security.lockMinutes} minutos.`; }
       else err.textContent = `Correo o contraseña incorrectos. Intento ${u.failed} de ${max}.`;
@@ -747,7 +876,7 @@ $('#btnTwoFaOk').addEventListener('click', () => {
 });
 $('#btnTwoFaCancel').addEventListener('click', () => { pending2FA = null; closeModal('twoFaModal'); });
 
-$('#registerForm').addEventListener('submit', e => {
+$('#registerForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('#regName').value.trim(), email = $('#regEmail').value.trim().toLowerCase(),
     phone = $('#regPhone').value.trim(), birth = $('#regBirth').value,
@@ -758,12 +887,20 @@ $('#registerForm').addEventListener('submit', e => {
   ok = fieldValid($('#regEmail'), emailOk(email)) && ok;
   ok = fieldValid($('#regPhone'), phoneOk(phone)) && ok;
   ok = fieldValid($('#regBirth'), !!birth) && ok;
+  if (birth) {
+    const birthDate = new Date(birth + 'T12:00:00');
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    if (today.getMonth() < birthDate.getMonth() || (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())) age -= 1;
+    ok = fieldValid($('#regBirth'), age >= 13) && ok;
+  }
   ok = fieldValid($('#regPass'), pwStrength(p1) >= 3) && ok;
   ok = fieldValid($('#regPass2'), p1 === p2 && p2.length > 0) && ok;
   if (!ok) return;
   if (!$('#regPrivacy').checked) { err.textContent = 'Debes aceptar el aviso de privacidad.'; err.style.display = 'block'; return; }
   if (DB.users.some(u => u.email.toLowerCase() === email)) { err.textContent = 'Ya existe una cuenta con ese correo.'; err.style.display = 'block'; return; }
-  const u = mkUser({ name, email, pass: p1, phone, birth, referralCode: name.split(' ')[0].toUpperCase().replace(/[^A-Z]/g, '') + Math.floor(100 + Math.random() * 900) });
+  const u = mkUser({ name, email, pass: '', phone, birth, referralCode: name.split(' ')[0].toUpperCase().replace(/[^A-Z]/g, '') + Math.floor(100 + Math.random() * 900) });
+  await setUserPassword(u, p1);
   if (ref) {
     const refUser = DB.users.find(x => x.referralCode === ref);
     if (refUser && refUser.id !== u.id) {
@@ -786,12 +923,13 @@ $('#forgotForm').addEventListener('submit', e => {
   $('#forgotCode').textContent = forgotCode; $('#forgotStep2').style.display = 'block';
   toast('Código de verificación generado (simulado).', 'info');
 });
-$('#btnResetPass').addEventListener('click', () => {
+$('#btnResetPass').addEventListener('click', async () => {
   if ($('#forgotCodeInput').value.trim() !== forgotCode) { toast('Código incorrecto.', 'error'); return; }
   const np = $('#forgotNewPass').value;
   if (pwStrength(np) < 3) { toast('La contraseña debe ser más fuerte.', 'error'); return; }
   const u = DB.users.find(x => x.email.toLowerCase() === $('#forgotEmail').value.trim().toLowerCase());
-  u.pass = np; saveDB(); closeModal('forgotModal'); toast('Contraseña actualizada. Ya puedes iniciar sesión.', 'success');
+  await setUserPassword(u, np);
+  saveDB(); closeModal('forgotModal'); toast('Contraseña actualizada. Ya puedes iniciar sesión.', 'success');
 });
 
 function completeLogin(u, remember = true) {
@@ -1595,12 +1733,13 @@ function renderConfig(u) {
     ? `<b>Amigos referidos (${u.referrals.length}):</b>` + u.referrals.map(r => `<div style="padding:7px 0; border-bottom:1px solid var(--border);">👤 ${esc(r.name)} · <small style="color:var(--muted);">${timeAgo(r.date)}</small> · <span style="color:var(--success); font-weight:700;">+${esc(r.reward)}</span></div>`).join('')
     : '<p style="color:var(--muted);">Aún no tienes referidos. ¡Comparte tu código!</p>';
 }
-$('#btnSaveSecurity').addEventListener('click', () => {
+$('#btnSaveSecurity').addEventListener('click', async () => {
   const u = currentUser; const np = $('#cfgNewPass').value, ne = $('#cfgNewEmail').value.trim().toLowerCase();
   if (np && pwStrength(np) < 3) { toast('La contraseña debe ser más fuerte.', 'error'); return; }
   if (ne && !emailOk(ne)) { toast('Correo no válido.', 'error'); return; }
   if (ne && DB.users.some(x => x.id !== u.id && x.email.toLowerCase() === ne)) { toast('Ese correo ya está en uso.', 'error'); return; }
-  if (np) u.pass = np; if (ne) u.email = ne;
+  if (np) await setUserPassword(u, np);
+  if (ne) u.email = ne;
   saveDB(); $('#cfgNewPass').value = ''; toast('Datos de seguridad actualizados.', 'success');
 });
 ['prefWa', 'prefEmail', 'prefPromo', 'prefPublic'].forEach(id => $('#' + id).addEventListener('change', e => {
@@ -2743,19 +2882,21 @@ function renderUsers(c) {
   };
   draw(); $('#userSearch').addEventListener('input', draw); $('#userRoleFilter').addEventListener('change', draw);
 }
-function createUser() {
+async function createUser() {
   const name = $('#nu_name').value.trim(), email = $('#nu_email').value.trim().toLowerCase(), pass = $('#nu_pass').value, role = $('#nu_role').value;
   if (!name || !emailOk(email) || pass.length < 6) { toast('Completa nombre, correo válido y contraseña (mín. 6).', 'error'); return; }
   if (DB.users.some(u => u.email.toLowerCase() === email)) { toast('Ese correo ya existe.', 'error'); return; }
-  DB.users.push(mkUser({ name, email, pass, role, referralCode: name.split(' ')[0].toUpperCase().replace(/[^A-Z]/g, '') + Math.floor(100 + Math.random() * 900) }));
+  const user = mkUser({ name, email, pass: '', role, referralCode: name.split(' ')[0].toUpperCase().replace(/[^A-Z]/g, '') + Math.floor(100 + Math.random() * 900) });
+  await setUserPassword(user, pass);
+  DB.users.push(user);
   saveDB(); log('Usuario creado: ' + name + ' (' + role + ')'); renderAdmin('users'); toast('Usuario creado.', 'success');
 }
 function changeRole(id, role) { const u = DB.users.find(x => x.id === id); u.role = role; saveDB(); log(`Rol cambiado: ${u.name} → ${role}`); toast('Rol actualizado.', 'success'); }
 function resetUserPass(id) {
   const u = DB.users.find(x => x.id === id); if (!u) return;
-  openEditorModal(`Restablecer contraseña — ${u.name}`, `<div class="field"><label for="ed_upass">Nueva contraseña (mín. 6 caracteres)</label><input class="input" id="ed_upass" value="Temporal123!"></div>`, () => {
+  openEditorModal(`Restablecer contraseña — ${u.name}`, `<div class="field"><label for="ed_upass">Nueva contraseña (mín. 6 caracteres)</label><input class="input" id="ed_upass" value="Temporal123!"></div>`, async () => {
     const np = $('#ed_upass').value.trim(); if (np.length < 6) { toast('Mínimo 6 caracteres.', 'warn'); return false; }
-    u.pass = np; u.failed = 0; u.lockedUntil = 0; saveDB(); log(`Contraseña restablecida: ${u.name}`); toast('Contraseña restablecida.', 'success');
+    await setUserPassword(u, np); u.failed = 0; u.lockedUntil = 0; saveDB(); log(`Contraseña restablecida: ${u.name}`); toast('Contraseña restablecida.', 'success');
   });
 }
 function toggleSuspendAdmin(id) { const u = DB.users.find(x => x.id === id); u.suspended = !u.suspended; u.suspendedUntil = 0; saveDB(); log(`${u.suspended ? 'Suspendido' : 'Reactivado'}: ${u.name}`); renderAdmin('users'); }
@@ -3073,7 +3214,7 @@ function saveHoursSettings() {
   $$('[data-bookable]').forEach(cb => { const sv = DB.services.find(x => x.id === cb.dataset.bookable); if (sv) sv.bookable = cb.checked; });
   saveDB(); renderServices(); toast('Horarios, capacidad y servicios actualizados.', 'success');
 }
-function changeAdminPass() { const np = $('#gs_newpass').value; if (pwStrength(np) < 3) { toast('La contraseña debe ser más fuerte.', 'error'); return; } currentUser.pass = np; saveDB(); toast('Contraseña actualizada.', 'success'); }
+async function changeAdminPass() { const np = $('#gs_newpass').value; if (pwStrength(np) < 3) { toast('La contraseña debe ser más fuerte.', 'error'); return; } await setUserPassword(currentUser, np); saveDB(); toast('Contraseña actualizada.', 'success'); }
 
 /* ---------- PWA (manifest y service worker reales) ---------- */
 (function initPWA() {
