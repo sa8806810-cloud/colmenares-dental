@@ -1,0 +1,16 @@
+{
+  "name": "colmenares-dental-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx serve . -l 5500",
+    "dev": "npx browser-sync start --server --port 5500 --files \"index.html,css/**,js/**,manifest.json,sw.js\"",
+    "lint": "npx eslint js/*.js eslint.config.js",
+    "format": "npx prettier --write index.html css/*.css js/*.js manifest.json sw.js 404.html robots.txt sitemap.xml",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

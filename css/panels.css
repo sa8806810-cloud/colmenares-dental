@@ -1,0 +1,55 @@
+/* ============ PANELES ADMIN/MOD ============ */
+.panel-layout{display:grid; grid-template-columns:262px 1fr; min-height:100vh;}
+.sidebar{background:var(--surface); border-right:1px solid var(--border); padding:22px 14px; position:sticky; top:0; height:100vh; overflow:auto;}
+.sidebar .logo{padding:0 8px 18px; border-bottom:1px solid var(--border); margin-bottom:16px;}
+.side-link{display:flex; align-items:center; gap:12px; padding:11px 14px; border-radius:11px; color:var(--muted); font-weight:500; font-size:.92rem; margin-bottom:3px; transition:.2s; width:100%; background:none; border:none; text-align:left; box-sizing:border-box;}
+.side-link i{width:20px; text-align:center;}
+.side-link:hover{background:var(--primary-soft); color:var(--primary);}
+.side-link.on{background:linear-gradient(135deg,var(--primary),var(--primary-2)); color:#fff; box-shadow:0 6px 16px rgba(15,139,141,.35);}
+.side-link .cnt{margin-left:auto; background:var(--danger); color:#fff; font-size:.68rem; font-weight:700; border-radius:999px; padding:2px 8px;}
+.panel-main{padding:28px; background:var(--bg-soft); min-width:0;}
+.panel-top{display:flex; align-items:center; gap:14px; margin-bottom:24px; flex-wrap:wrap;}
+.panel-top h2{margin:0; font-size:1.5rem;}
+.stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:18px; margin-bottom:22px;}
+.stat-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow); display:flex; gap:15px; align-items:center;}
+.stat-card .st-ic{width:52px; height:52px; border-radius:15px; display:flex; align-items:center; justify-content:center; font-size:1.25rem; flex-shrink:0;}
+.stat-card b{font-family:var(--font-title); font-size:1.45rem; display:block; line-height:1.1;}
+.stat-card span{color:var(--muted); font-size:.82rem;}
+.table-wrap{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); overflow:auto;}
+table.tbl{width:100%; border-collapse:collapse; font-size:.88rem; min-width:640px;}
+.tbl th{text-align:left; padding:13px 16px; background:var(--surface-2); color:var(--muted); font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; border-bottom:1px solid var(--border);}
+.tbl td{padding:12px 16px; border-bottom:1px solid var(--border); vertical-align:middle;}
+.tbl tr:hover td{background:var(--surface-2);}
+.tbl .avatar-sm{width:34px; height:34px; border-radius:50%; object-fit:cover;}
+.tbl-actions{display:flex; gap:6px; flex-wrap:wrap;}
+.mini-btn{width:32px; height:32px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--muted); display:inline-flex; align-items:center; justify-content:center; font-size:.8rem;}
+.mini-btn:hover{border-color:var(--primary); color:var(--primary);}
+.mini-btn.danger:hover{border-color:var(--danger); color:var(--danger);}
+.mini-btn.ok:hover{border-color:var(--success); color:var(--success);}
+.filter-bar{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; align-items:center;}
+.filter-bar .input, .filter-bar .select{width:auto; min-width:150px;}
+.pill-tabs{display:flex; gap:8px; flex-wrap:wrap;}
+.pill-tabs button{border:1px solid var(--border); background:var(--surface); color:var(--muted); border-radius:999px; padding:7px 16px; font-weight:600; font-size:.83rem;}
+.pill-tabs button.on{background:var(--primary); color:#fff; border-color:var(--primary);}
+fieldset.cfg{border:1px solid var(--border); border-radius:16px; padding:22px; margin-bottom:20px; background:var(--surface);}
+fieldset.cfg legend{font-family:var(--font-title); font-weight:700; padding:0 10px; color:var(--primary);}
+.color-row{display:flex; align-items:center; gap:12px; margin-bottom:12px;}
+.color-row input[type=color]{width:52px; height:40px; border:1px solid var(--border); border-radius:10px; padding:3px; background:var(--surface); cursor:pointer;}
+.theme-presets{display:flex; gap:10px; flex-wrap:wrap;}
+.theme-preset{display:flex; align-items:center; gap:8px; border:1px solid var(--border); border-radius:999px; padding:6px 14px 6px 6px; background:var(--surface); font-size:.83rem; font-weight:600; color:var(--text);}
+.theme-preset .tp-dot{width:22px; height:22px; border-radius:50%;}
+/* ============ ODONTOGRAMA ============ */
+.odo-wrap{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow);}
+.odo-row{display:flex; justify-content:center; gap:5px; flex-wrap:wrap; margin-bottom:8px;}
+.tooth{width:44px; height:52px; border:1.5px solid var(--border); border-radius:10px 10px 14px 14px; background:var(--surface-2); color:var(--muted); font-size:.62rem; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; transition:.2s; padding:2px;}
+.tooth i{font-size:.95rem;}
+.tooth:hover{border-color:var(--primary); transform:translateY(-2px);}
+.tooth[data-state="caries"]{background:#fde2e2; color:#b91c1c; border-color:#f5b5b5;}
+.tooth[data-state="resina"]{background:#dbeafe; color:#1d4ed8; border-color:#b3cdf5;}
+.tooth[data-state="endodoncia"]{background:#ede9fe; color:#6d28d9; border-color:#d3c5fb;}
+.tooth[data-state="corona"]{background:#fef3c7; color:#92400e; border-color:#f5dd9a;}
+.tooth[data-state="implante"]{background:#d9f2e3; color:#0f7a4a; border-color:#a9e3c3;}
+.tooth[data-state="ausente"]{background:var(--border); color:var(--muted); opacity:.55;}
+.odo-legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:16px; font-size:.8rem; color:var(--muted);}
+.odo-legend span{display:inline-flex; align-items:center; gap:6px;}
+.odo-legend .lg{width:14px; height:14px; border-radius:4px; display:inline-block;}
