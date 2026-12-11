@@ -941,6 +941,19 @@ function completeLogin(u, remember = true) {
   else { showView('patient'); renderPatient(); checkPendingSurvey(); }
   checkReminders();
 }
+function requireRole(roles) {
+  const allowed = Array.isArray(roles) ? roles : [roles];
+  if (!currentUser || !allowed.includes(currentUser.role)) {
+    log('Intento no autorizado de acceso a panel protegido');
+    logout(false);
+    toast('No tienes permiso para acceder a esta sección.', 'error');
+    return false;
+  }
+  return true;
+}
+function guardRole(roles) {
+  return requireRole(roles);
+}
 function checkPendingSurvey() {
   if (!currentUser || currentUser.role !== 'paciente') return;
   const pending = DB.appointments.find(a => a.userId === currentUser.id && a.status === 'completada' && !a.survey && !a.surveyDismissed);
@@ -997,6 +1010,10 @@ function patientConfirmAppt(apptId, notifId) {
 
 /* ---------- Router de vistas ---------- */
 function showView(v) {
+  if ((v === 'admin' || v === 'mod') && (!currentUser || (v === 'admin' && currentUser.role !== 'admin') || (v === 'mod' && !['admin', 'moderador'].includes(currentUser.role)))) {
+    log('Bloqueado acceso directo a vista protegida');
+    v = 'public';
+  }
   const maint = DB.settings.maintenance && (!currentUser || currentUser.role !== 'admin');
   $('#maintenanceView').style.display = maint ? 'block' : 'none';
   $('#publicView').style.display = v === 'public' && !maint ? '' : 'none';
@@ -1803,7 +1820,6 @@ $('#btnBackFromVisitor').addEventListener('click', () => {
 });
 
 /* ---------- Paneles: navegación ---------- */
-function guardRole(roles) { if (!currentUser || !roles.includes(currentUser.role)) { toast('No tienes permiso para acceder a este panel.', 'error'); showView('public'); return false; } return true; }
 $$('#modSidebar .side-link[data-mod]').forEach(b => b.addEventListener('click', () => { $$('#modSidebar .side-link').forEach(x => x.classList.remove('on')); b.classList.add('on'); renderMod(b.dataset.mod); $('#modSidebar').classList.remove('open'); }));
 $$('#adminSidebar .side-link[data-admin]').forEach(b => b.addEventListener('click', () => { $$('#adminSidebar .side-link').forEach(x => x.classList.remove('on')); b.classList.add('on'); renderAdmin(b.dataset.admin); $('#adminSidebar').classList.remove('open'); }));
 $('#modExit').addEventListener('click', () => showView('public'));
@@ -1828,7 +1844,7 @@ function reviewStatusBadge(s) { return `<span class="status-badge st-${s}">${s}<
 /* ---------- MODERADOR ---------- */
 let currentModSection = 'dashboard', msgFilter = 'activos';
 function renderMod(section) {
-  if (!guardRole(['moderador', 'admin'])) return;
+  if (!requireRole(['moderador', 'admin'])) return;
   currentModSection = section;
   $$('#modSidebar .side-link[data-mod]').forEach(x => x.classList.toggle('on', x.dataset.mod === section));
   const titles = { dashboard: 'Resumen', reviews: 'Reseñas y comentarios', posts: 'Publicaciones', media: 'Fotos y perfiles', reports: 'Reportes', appointments: 'Citas', waitlist: 'Lista de espera', patients: 'Pacientes', clinical: 'Funciones clínicas', messages: 'Mensajes', wall: 'Muro del consultorio', words: 'Palabras prohibidas', logs: 'Bitácora' };
@@ -2542,7 +2558,7 @@ function drawAgenda(el) {
 /* ---------- ADMINISTRADOR ---------- */
 let chartInsts = {};
 function renderAdmin(section) {
-  if (!guardRole(['admin'])) return;
+  if (!requireRole('admin')) return;
   const titles = { dashboard: 'Resumen', custom: 'Personalización', users: 'Usuarios', appointments: 'Citas', patients: 'Pacientes', clinical: 'Clínica', content: 'Contenido', backup: 'Respaldo', settings: 'Configuración', logs: 'Bitácora' };
   $('#adminTitle').textContent = titles[section] || 'Panel';
   $('#adminUserChip').textContent = currentUser.name + ' · Administrador';
