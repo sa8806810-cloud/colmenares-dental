@@ -7083,29 +7083,77 @@ async function changeAdminPass() {
 })();
 
 /* ---------- Inicialización ---------- */
-applySettings();
-renderServices();
-renderDoctors();
-renderTestimonials();
-renderPromos();
-renderBlog();
-renderFaqs();
-renderGallery();
-renderCotizador();
-updateNav();
-renderNotifs();
-checkReminders();
-if (!DB.users.some((user) => user.role === 'admin')) {
-  clearSession();
-  currentUser = null;
-  showView('setup');
-} else if (currentUser) {
-  if (currentUser.role === 'paciente') {
-    showView('patient');
-    renderPatient();
-    checkPendingSurvey();
-  } else openPanel();
-} else showView('public');
+(async function initializeApp() {
+  if (window.DATA_BACKEND === 'supabase') {
+    currentUser = null;
+    try {
+      const publicData = await window.dataSupabase.loadPublicSiteData();
+      if (publicData.site) {
+        const remote = publicData.site;
+        const settings = DB.settings;
+        Object.assign(settings, {
+          name: remote.name,
+          logo: remote.logo,
+          favicon: remote.favicon,
+          phone: remote.phone,
+          whatsapp: remote.whatsapp,
+          email: remote.email,
+          address: remote.address,
+          mapUrl: remote.mapUrl,
+          footerAbout: remote.footerAbout,
+          hoursText: remote.hoursText,
+          hero: { ...settings.hero, ...remote.hero },
+          sections: { ...settings.sections, ...remote.sections },
+          sectionTexts: { ...settings.sectionTexts, ...remote.sectionTexts },
+          counters: remote.counters,
+          social: { ...settings.social, ...remote.social },
+          seo: { ...settings.seo, ...remote.seo },
+          legal: { ...settings.legal, ...remote.legal },
+        });
+        Object.assign(settings, {
+          about: remote.publicData.about ?? settings.about,
+          aboutImg: remote.aboutImg || settings.aboutImg,
+          heroCards: remote.publicData.heroCards ?? settings.heroCards,
+          whyItems: remote.publicData.whyItems ?? settings.whyItems,
+        });
+        if (remote.theme.colors) settings.colors = { ...settings.colors, ...remote.theme.colors };
+        if (remote.theme.fonts) settings.fonts = { ...settings.fonts, ...remote.theme.fonts };
+        if (remote.theme.radius != null) settings.radius = remote.theme.radius;
+        if (remote.theme.container != null) settings.container = remote.theme.container;
+      }
+      DB.services = publicData.services;
+      DB.blog = publicData.blog;
+    } catch (error) {
+      console.error('No se pudo cargar el contenido público de Supabase:', error);
+      toast('No se pudo conectar con Supabase. Revisa la URL, la clave y las políticas de lectura.', 'error');
+    }
+  }
+  applySettings();
+  renderServices();
+  renderDoctors();
+  renderTestimonials();
+  renderPromos();
+  renderBlog();
+  renderFaqs();
+  renderGallery();
+  renderCotizador();
+  updateNav();
+  renderNotifs();
+  checkReminders();
+  if (window.DATA_BACKEND === 'supabase') {
+    showView('public');
+  } else if (!DB.users.some((user) => user.role === 'admin')) {
+    clearSession();
+    currentUser = null;
+    showView('setup');
+  } else if (currentUser) {
+    if (currentUser.role === 'paciente') {
+      showView('patient');
+      renderPatient();
+      checkPendingSurvey();
+    } else openPanel();
+  } else showView('public');
+})();
 
 window.addEventListener('load', () => {
   document.querySelectorAll('a[target="_blank"]').forEach((link) => {

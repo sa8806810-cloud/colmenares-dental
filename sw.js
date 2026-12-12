@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'colmenares-dental-v10';
+const CACHE_NAME = 'colmenares-dental-v11';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   './css/panels.css',
   './css/print.css',
   './js/config.js',
+  './js/data-supabase.js',
   './js/app.js',
   './assets/icons/icon.svg'
 ];
