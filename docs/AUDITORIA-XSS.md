@@ -34,10 +34,10 @@ Fecha: 2026-12-12 · Alcance: todos los archivos de `js/`.
 
 | Archivo | Línea | Función | Texto de usuario incluido | Estado |
 | --- | --- | --- | --- | --- |
-| app.js | 34 | `toast` | `msg` (recibe mensajes con `u.name` en 955, 2077, 2090) | **RIESGO** |
-| app.js | 791 | `chatAdd` | `text`; `chatAsk` pasa `esc(q)` pero `chatReply` devuelve HTML porque `chatAdd` lo inserta sin sanitizar | **RIESGO** |
-| app.js | 812 | `renderChatQuick` | Constant en app.js, pero la copia en `public.js:221` usa `chatAsk(q)` con semántica de escapado; el contenido es fijo | **RIESGO (bajo)** |
-| app.js | 1010 | `renderNotifs` | `n.text` sí usa `esc`, pero el HTML de la plantilla se nutre de `notify()` con `name`/`service` al construir el texto | **RIESGO (bajo)** |
+| app.js | 34 | `toast` | `msg` (recibe mensajes con `u.name` en 955, 2077, 2090) | **CORREGIDO** — nombres en `warnUser` y `suspendTemp` usan `esc()` |
+| app.js | 791 | `chatAdd` | `text`; `chatAsk` pasa `esc(q)` pero `chatReply` devuelve HTML porque `chatAdd` lo inserta sin sanitizar | **VERIFICADO** — `chatReply` escapa los datos variables antes de generar HTML |
+| app.js | 812 | `renderChatQuick` | Constant en app.js, pero la copia en `public.js:221` usa `chatAsk(q)` con semántica de escapado; el contenido es fijo | **VERIFICADO** — preguntas constantes, sin texto externo |
+| app.js | 1010 | `renderNotifs` | `n.text` sí usa `esc`, pero el HTML de la plantilla se nutre de `notify()` con `name`/`service` al construir el texto | **VERIFICADO** — `n.text` usa `esc()` |
 | app.js | 1185 | `startCrop` | URLs de avatares/portadas del admin (`esc`) y `onclick="applyPreset('...')"` | OK, salvo el manejo de comillas en `onclick` |
 | app.js | 1456 | `renderInfo` | `sec.note` (fijo) y `f.label` (fijo); el valor sí usa `esc` | OK |
 | app.js | 1789 | `renderConfig` | `u.referrals` con `esc()` | OK |
@@ -46,10 +46,10 @@ Fecha: 2026-12-12 · Alcance: todos los archivos de `js/`.
 
 | Archivo | Línea | Función | Qué texto de usuario entra | Estado |
 | --- | --- | --- | --- | --- |
-| app.js | 34 | `toast` | `msg` interpolado directo en `innerHTML` | **RIESGO** — al menos 4 llamadas le pasan `u.name` de un paciente (p. ej. `warnUser`, `suspendTemp`) |
-| app.js | 690 | `openBlog` | Cuerpo del blog vía `safeHtml(b.body)`, que solo filtra `<script>`, `on*=` y `javascript:` | **RIESGO** — el blog lo editan admin/moderador; `safeHtml` es una lista negra frágil frente a `<svg onload>`, atributos sin comillas, `srcdoc`, etc. |
+| app.js | 34 | `toast` | `msg` interpolado directo en `innerHTML` | **CORREGIDO** — `u.name` usa `esc()` en `warnUser` y `suspendTemp` |
+| app.js | 690 | `openBlog` | Cuerpo del blog vía `safeHtml(b.body)`, que solo filtra `<script>`, `on*=` y `javascript:` | **CORREGIDO** — el cuerpo se inserta con `esc(b.body)`; la imagen usa `safeUrl()` |
 | app.js | 785–786 | `triageAns` | Solo constantes y `DB.settings.whatsapp` | OK |
-| app.js | 791 | `chatAdd` | `text` de `chatReply()` (contiene `s.phone`, `s.address`, `s.name`) y de `chatAsk` | **RIESGO** — si el admin cambia la configuración con HTML, se ejecuta |
+| app.js | 791 | `chatAdd` | `text` de `chatReply()` (contiene `s.phone`, `s.address`, `s.name`) y de `chatAsk` | **VERIFICADO** — `chatReply` aplica `esc()` a esos valores y a las respuestas configurables |
 | app.js | 1015 | `renderNotifs` | `esc(n.text)` correcto; el `href` de WhatsApp usa `encodeURIComponent` | OK |
 | app.js | 1456–1467 | `renderInfo` | Valores con `esc()`; `data-sec`/`data-k` son claves internas | OK (revisar si se permiten campos médicos extra con comillas → `value="${esc(...)}"` ya escapa) |
 | app.js | 1847 | `openPublicProfile` | `pubItems` construidos con `esc()` | OK |
@@ -104,9 +104,7 @@ aunque varias usan `innerHTML` donde bastaría `textContent`.
    - **Corregidos 2026-12-12:** `copyCode` y `openAppt` de promociones/cupones; `setBlogCat` para categorías del blog;
      `applyPreset` para URLs de avatares y portadas. Ahora usan atributos `data-*` escapados y listeners delegados con `closest`.
 2. **`escAttr`** existe (línea 314) pero no se usa en ninguno de los `onclick`.
-3. **Atributos de URL.** `safeUrl()` (línea 324) ya bloquea esquemas distintos de `http(s)`, `data:image`, `blob:` y rutas relativas,
-   pero **no se aplica** a `p.img` en `postHTML` (1367), `#vPosts` (1849), `viewPatient` (2173) ni a `b.img` en `openBlog` (689).
-   Conviene usarlo en esos puntos.
+3. **Atributos de URL.** `safeUrl()` bloquea esquemas distintos de `http(s)`, `data:image`, `blob:` y rutas relativas. **Corregido:** aplicado a `p.img` en `postHTML`, `#vPosts`, `viewPatient` y `b.img` en `openBlog`; las URLs `javascript:` usan el fallback vacío.
 4. **Carga de imágenes.** `#fileInput` valida tipo MIME y tamaño (app.js 1156), pero la auditoría de subida debería confirmar
    también el tamaño al reutilizar datos base64 ya guardados.
 5. **Duplicados.** Las mismas funciones existen en `admin.js`, `clinic.js`, `moderator.js`, `patient.js`, `public.js`,

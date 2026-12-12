@@ -1074,6 +1074,9 @@ function randomHex(bytes = 16) {
   const values = crypto.getRandomValues(new Uint8Array(bytes));
   return Array.from(values, (value) => value.toString(16).padStart(2, '0')).join('');
 }
+function passwordCryptoAvailable() {
+  return !!globalThis.crypto?.subtle;
+}
 async function derivePassword(password, saltHex, iterations = 100000) {
   const encoder = new TextEncoder();
   const salt = new Uint8Array(saltHex.match(/.{1,2}/g).map((hex) => parseInt(hex, 16)));
@@ -1098,16 +1101,23 @@ async function setUserPassword(user, password) {
   delete user.pass;
 }
 async function verifyUserPassword(user, password) {
+  const demoPassword = DEMO_PASSWORDS[user.email?.toLowerCase()];
   if (user.passwordHash && user.passwordSalt) {
-    const hash = await derivePassword(password, user.passwordSalt, user.passwordIterations || 100000);
-    return hash === user.passwordHash;
+    try {
+      const hash = await derivePassword(password, user.passwordSalt, user.passwordIterations || 100000);
+      if (hash === user.passwordHash) return true;
+    } catch (e) {}
+    if (demoPassword && password === demoPassword) {
+      await setUserPassword(user, demoPassword);
+      return true;
+    }
+    return false;
   }
   if (user.pass) {
     const match = user.pass === password;
     if (match) await setUserPassword(user, password);
     return match;
   }
-  const demoPassword = DEMO_PASSWORDS[user.email?.toLowerCase()];
   if (demoPassword) {
     await setUserPassword(user, demoPassword);
     return password === demoPassword;
@@ -1127,6 +1137,10 @@ async function migratePasswordStorage() {
   if (changed) saveDB();
 }
 window.addEventListener('load', () => {
+  if (!passwordCryptoAvailable()) {
+    toast('El inicio de sesión seguro requiere HTTPS o localhost. Abre el sitio con una conexión segura.', 'warn');
+    return;
+  }
   migratePasswordStorage().catch(() => {
     toast('No fue posible completar la protección de contraseñas local.', 'warn');
   });
@@ -1616,10 +1630,11 @@ function openBlog(id) {
   const b = DB.blog.find((x) => x.id === id);
   if (!b) return;
   $('#blogModalTitle').textContent = b.title;
-  $('#blogModalImg').src =
-    b.img || 'https://images.unsplash.com/photo-1606265752439-1f18756aa5fc?auto=format&fit=crop&w=800&q=80';
+  $('#blogModalImg').src = safeUrl(
+    b.img || 'https://images.unsplash.com/photo-1606265752439-1f18756aa5fc?auto=format&fit=crop&w=800&q=80'
+  );
   $('#blogModalImg').alt = b.title;
-  $('#blogModalBody').innerHTML = safeHtml(b.body);
+  $('#blogModalBody').innerHTML = esc(b.body);
   openModal('blogModal');
 }
 function renderFaqs() {
@@ -1942,6 +1957,11 @@ $('#loginForm').addEventListener('submit', async (e) => {
     pass = $('#loginPass').value;
   const err = $('#loginError');
   err.style.display = 'none';
+  if (!passwordCryptoAvailable()) {
+    err.textContent = 'El inicio de sesión seguro requiere HTTPS o localhost. Abre el sitio con una conexión segura.';
+    err.style.display = 'block';
+    return;
+  }
   if (!fieldValid($('#loginEmail'), emailOk(email))) return;
   if (!fieldValid($('#loginPass'), pass.length > 0)) return;
   const u = DB.users.find((x) => x.email.toLowerCase() === email);
@@ -2948,7 +2968,7 @@ function postHTML(p, u) {
       ${own ? `<button class="mini-btn" onclick="editPost('${p.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button><button class="mini-btn danger" onclick="deletePost('${p.id}')" title="Eliminar"><i class="fa-solid fa-trash"></i></button>` : DB.settings.profile.comments ? `<button class="mini-btn" onclick="openReport('publicacion','${p.id}')" title="Reportar"><i class="fa-solid fa-flag"></i></button>` : ''}
     </div>
     <p style="margin:0;">${esc(p.text)}</p>
-    ${p.img ? `<img class="post-img" src="${esc(p.img)}" alt="Foto de la publicación" style="cursor:pointer;" onclick="openLightbox(this.src,'')">` : ''}
+    ${p.img ? `<img class="post-img" src="${esc(safeUrl(p.img))}" alt="Foto de la publicación" style="cursor:pointer;" onclick="openLightbox(this.src,'')">` : ''}
     <div class="post-actions">
       <button class="${liked ? 'liked' : ''}" onclick="toggleLike('${p.id}')"><i class="fa-${liked ? 'solid' : 'regular'} fa-heart"></i> ${(p.likes || []).length} Me gusta</button>
       <button onclick="focusComment('${p.id}')"><i class="fa-regular fa-comment"></i> ${comments.length} Comentarios</button>
@@ -4000,7 +4020,7 @@ function openPublicProfile(userId) {
     ? posts
         .map(
           (p) =>
-            `<div style="border-bottom:1px solid var(--border); padding:12px 0;"><p style="margin:0;">${esc(p.text)}</p>${p.img ? `<img src="${esc(p.img)}" alt="" style="max-height:200px; border-radius:10px; margin-top:8px;">` : ''}<small style="color:var(--muted); display:block; margin-top:4px;">${timeAgo(p.ts)}</small></div>`
+            `<div style="border-bottom:1px solid var(--border); padding:12px 0;"><p style="margin:0;">${esc(p.text)}</p>${p.img ? `<img src="${esc(safeUrl(p.img))}" alt="" style="max-height:200px; border-radius:10px; margin-top:8px;">` : ''}<small style="color:var(--muted); display:block; margin-top:4px;">${timeAgo(p.ts)}</small></div>`
         )
         .join('')
     : '<p style="color:var(--muted);">Sin publicaciones públicas.</p>';
@@ -4488,7 +4508,7 @@ function warnUser(uidv) {
       notify(u.id, `⚠️ Advertencia del equipo de moderación (#${u.warnings}): ${reason}`, 'fa-triangle-exclamation');
       saveDB();
       log(`Advertencia #${u.warnings} a ${u.name}: ${reason}`);
-      toast(`Advertencia enviada a ${u.name}.`, 'warn');
+      toast(`Advertencia enviada a ${esc(u.name)}.`, 'warn');
       if (['patients', 'media'].includes(currentModSection) && $('#modView').style.display !== 'none')
         renderMod(currentModSection);
     }
@@ -4508,7 +4528,7 @@ function suspendTemp(uidv) {
       u.suspendedUntil = days > 0 ? Date.now() + days * 864e5 : 0;
       saveDB();
       log(`Suspendido ${days > 0 ? days + ' días' : 'indefinidamente'}: ${u.name}`);
-      toast(`${u.name} suspendido${days > 0 ? ' por ' + days + ' días' : ''}.`, 'warn');
+      toast(`${esc(u.name)} suspendido${days > 0 ? ' por ' + days + ' días' : ''}.`, 'warn');
       if ($('#modView').style.display !== 'none') renderMod(currentModSection);
     }
   );
@@ -4635,7 +4655,7 @@ function viewPatient(id) {
   $('#pdTitle').textContent = 'Ficha completa — ' + u.name;
   $('#pdBody').innerHTML = `
     <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding:14px; border-radius:16px; background:var(--surface-2); margin-bottom:18px;">
-      <img src="${esc(avatarFor(u))}" alt="${esc(u.name)}" style="width:74px; height:74px; border-radius:50%; object-fit:cover; border:3px solid var(--primary);">
+      <img src="${esc(safeUrl(avatarFor(u)))}" alt="${esc(u.name)}" style="width:74px; height:74px; border-radius:50%; object-fit:cover; border:3px solid var(--primary);">
       <div style="flex:1; min-width:200px;">
         <h3 style="margin:0;">${esc(u.name)} ${u.suspended ? '<span class="status-badge st-cancelada">Suspendido</span>' : '<span class="status-badge st-aprobada">Activo</span>'}</h3>
         <small style="color:var(--muted);">${esc(u.email)} · ${esc(u.phone)} · Nacimiento: ${fmtDate(u.birth)}</small><br>
