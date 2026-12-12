@@ -321,6 +321,13 @@ function openGalleryByIdx(i) {
   if (g) openLightbox(g, `Galería del consultorio #${i + 1}`);
 }
 const safeHtml = html => String(html || '').replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '').replace(/\son\w+='[^']*'/gi, '').replace(/javascript:/gi, '');
+function safeUrl(value, fallback = '') {
+  const candidate = String(value || '').trim();
+  if (!candidate) return fallback;
+  if (/^(?:data:image\/(?:png|jpeg|jpg|webp|gif);base64,|blob:|https?:\/\/)/i.test(candidate)) return candidate;
+  if (/^\/(?!\/)/.test(candidate) || /^\.?\//.test(candidate) || /^[#?]/.test(candidate)) return candidate;
+  return fallback;
+}
 function saveDB() {
   try {
     DB.schemaVersion = SCHEMA_VERSION;
@@ -448,7 +455,15 @@ function setSession(u, remember = true) {
   session = { userId: u.id, ts: Date.now(), lastActive: Date.now(), remember };
   sessionStore.setItem('cds_session', JSON.stringify(session));
 }
-function clearSession() { session = null; localStorage.removeItem('cds_session'); sessionStorage.removeItem('cds_session'); }
+function clearSession() {
+  session = null;
+  pending2FA = null;
+  if (typeof sessionStore !== 'undefined') sessionStore = localStorage;
+  localStorage.removeItem('cds_session');
+  sessionStorage.removeItem('cds_session');
+  $$('.modal-overlay.open').forEach(modal => modal.classList.remove('open'));
+  document.body.style.overflow = '';
+}
 let _lastTouch = 0;
 ['click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - _lastTouch > 30000 && session) { session.lastActive = n; sessionStore.setItem('cds_session', JSON.stringify(session)); _lastTouch = n; } }));
 setInterval(() => {
@@ -963,6 +978,7 @@ function checkPendingSurvey() {
 }
 function logout(expired) {
   clearSession(); currentUser = null; updateNav(); showView('public');
+  try { history.replaceState({ protected: false }, '', location.pathname + location.search); } catch (e) {}
   if (!expired) toast('Sesión cerrada. ¡Hasta pronto!', 'info');
 }
 $('#menuLogout').addEventListener('click', e => { e.preventDefault(); logout(); });
@@ -1137,6 +1153,11 @@ function uploadToInput(inputId, max = 1000) {
 }
 $('#fileInput').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
+  if (!/^image\/(?:jpeg|png|webp|gif)$/.test(f.type)) {
+    toast('Selecciona una imagen JPG, PNG, WebP o GIF válida.', 'error');
+    e.target.value = '';
+    return;
+  }
   if (f.size > 10 * 1024 * 1024) { toast('La imagen es demasiado grande (máx. 10 MB antes de comprimir).', 'error'); return; }
   try {
     const data = await compressImage(f, filePurpose === 'cover' ? 1280 : 900);
@@ -1811,7 +1832,7 @@ function openPublicProfile(userId) {
     return;
   }
   const pr = u.privacy || {};
-  $('#vCover').src = u.cover || DEFAULT_COVERS[0]; $('#vAvatar').src = avatarFor(u);
+  $('#vCover').src = safeUrl(u.cover, DEFAULT_COVERS[0]); $('#vAvatar').src = safeUrl(avatarFor(u), DEFAULT_COVERS[0]);
   $('#vName').textContent = u.name; $('#vHandle').textContent = handleOf(u);
   $('#vBio').textContent = pr.bio === 'publica' ? (u.bio || u.profile.bio || '') : '';
   $('#vBadges').innerHTML = computeBadges(u).map(b => `<span class="badge-item"><i class="fa-solid ${esc(b.icon)}"></i> ${esc(b.label)}</span>`).join('');
@@ -3191,7 +3212,21 @@ function exportPatientsCSV() { exportCSV('pacientes'); }
 $('#importInput').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => { try { const data = JSON.parse(r.result); if (!data.settings || !data.users) throw 0; DB = data; saveDB(); location.reload(); } catch (err) { toast('Archivo de respaldo no válido.', 'error'); } };
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!validateDatabaseShape(data)) throw new Error('Estructura incompleta');
+      const version = Number(data.schemaVersion || 1);
+      if (version < 1 || version > SCHEMA_VERSION) throw new Error('Versión no compatible');
+      const backup = localStorage.getItem(DB_KEY);
+      if (backup) localStorage.setItem(`${DB_KEY}_pre_importa_${Date.now()}`, backup);
+      DB = migrateDatabase(data);
+      saveDB();
+      location.reload();
+    } catch (err) {
+      toast('Archivo de respaldo no válido o con una versión incompatible.', 'error');
+    }
+  };
   r.readAsText(f);
 });
 function factoryReset() { confirmAction('Restaurar fábrica', 'Se borrarán TODOS los datos y se restaurarán los valores de demostración.', () => { localStorage.removeItem(DB_KEY); localStorage.removeItem('cds_session'); sessionStorage.removeItem('cds_session'); location.reload(); }); }
@@ -3268,3 +3303,19 @@ renderServices(); renderDoctors(); renderTestimonials(); renderPromos(); renderB
 updateNav(); renderNotifs(); checkReminders();
 if (currentUser) { if (currentUser.role === 'paciente') { showView('patient'); renderPatient(); checkPendingSurvey(); } else openPanel(); }
 else showView('public');
+
+window.addEventListener('load', () => {
+  document.querySelectorAll('a[target="_blank"]').forEach(link => {
+    const rel = new Set((link.getAttribute('rel') || '').split(/\s+/).filter(Boolean));
+    rel.add('noopener');
+    rel.add('noreferrer');
+    link.setAttribute('rel', [...rel].join(' '));
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && !session) {
+      currentUser = null;
+      showView('public');
+      updateNav();
+    }
+  });
+});
