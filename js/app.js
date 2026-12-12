@@ -650,16 +650,29 @@ function renderPromos() {
       <span class="off">${esc(p.off)}</span>
       <h3 style="margin:10px 0 6px;">${esc(p.title)}</h3>
       <p style="color:var(--muted); font-size:.92rem;">${esc(p.desc)}</p>
-      <div class="coupon-code"><span style="flex:1;">${esc(p.code)}</span><button class="mini-btn" onclick="copyCode('${esc(p.code)}')" title="Copiar código"><i class="fa-solid fa-copy"></i></button></div>
+      <div class="coupon-code"><span style="flex:1;">${esc(p.code)}</span><button class="mini-btn" data-copy="${esc(p.code)}" title="Copiar código"><i class="fa-solid fa-copy"></i></button></div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap;">
         <small style="color:var(--muted);"><i class="fa-regular fa-clock"></i> Hasta ${fmtDateShort(p.expires)}</small>
-        <button class="btn btn-accent btn-sm" style="padding:6px 14px; font-size:.78rem;" onclick="openAppt('','${esc(p.code)}')"><i class="fa-solid fa-calendar-check"></i> Usar promo</button>
+        <button class="btn btn-accent btn-sm" style="padding:6px 14px; font-size:.78rem;" data-promo="${esc(p.code)}"><i class="fa-solid fa-calendar-check"></i> Usar promo</button>
       </div>
     </article>`).join('') || `<div class="empty"><i class="fa-solid fa-tag"></i>No hay promociones vigentes.</div>`;
   $('#conveniosList').innerHTML = DB.convenios.map(c => `<span class="chip" style="font-size:.82rem; text-transform:none; letter-spacing:0; padding:8px 16px;"><i class="fa-solid fa-handshake"></i> ${esc(c)}</span>`).join('');
   observeReveals();
 }
 function copyCode(c) { navigator.clipboard?.writeText(c); toast(`Código <b>${esc(c)}</b> copiado.`, 'success'); }
+/* Delegación de acciones con texto dinámico (sin onclick inline) */
+document.addEventListener('click', e => {
+  const copyBtn = e.target.closest('[data-copy]');
+  if (copyBtn) { copyCode(copyBtn.dataset.copy); return; }
+  const promoBtn = e.target.closest('[data-promo]');
+  if (promoBtn) { openAppt('', promoBtn.dataset.promo); return; }
+});
+
+/* Copiar cupones activos del paciente */
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-copy-coupon]');
+  if (btn) copyCode(btn.dataset.copyCoupon);
+});
 let activeBlogCat = 'Todas';
 function renderBlog() {
   const today = dISO(0);
@@ -667,7 +680,8 @@ function renderBlog() {
   const cats = ['Todas', ...new Set(published.map(b => b.cat).filter(Boolean))];
   if (!cats.includes(activeBlogCat)) activeBlogCat = 'Todas';
   if ($('#blogCats')) {
-    $('#blogCats').innerHTML = cats.map(ct => `<button class="${ct === activeBlogCat ? 'on' : ''}" onclick="setBlogCat('${esc(ct)}')">${esc(ct)}</button>`).join('');
+    $('#blogCats').innerHTML = cats.map(ct => `<button class="${ct === activeBlogCat ? 'on' : ''}" data-blog-cat="${esc(ct)}">${esc(ct)}</button>`).join('');
+    $$('#blogCats [data-blog-cat]').forEach(b => b.addEventListener('click', () => setBlogCat(b.dataset.blogCat)));
   }
   const list = activeBlogCat === 'Todas' ? published : published.filter(b => b.cat === activeBlogCat);
   $('#blogGrid').innerHTML = list.length ? list.map(b => `
@@ -1012,7 +1026,7 @@ function renderNotifs() {
       const ap = n.apptId ? DB.appointments.find(x => x.id === n.apptId) : null;
       const canAct = ap && ['pendiente', 'confirmada'].includes(ap.status);
       const waTxt = ap ? `Hola, soy ${ap.name}. Confirmo mi cita de ${ap.service} el ${fmtDate(ap.date)} a las ${ap.time} h.` : 'Hola, quiero confirmar/reprogramar mi cita';
-      return `<div class="notif-item" style="${n.read ? 'opacity:.6' : ''}"><span class="ni-ic"><i class="fa-solid ${esc(n.icon)}"></i></span><div style="flex:1;">${esc(n.text)}<small>${timeAgo(n.ts)}</small>${canAct ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${ap.status === 'pendiente' ? `<button class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:.72rem;" onclick="patientConfirmAppt('${ap.id}','${n.id}')">Confirmar</button>` : ''}<button class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:.72rem;" onclick="$('#notifPanel').classList.remove('open'); rescheduleAppt('${ap.id}')">Reprogramar</button><a class="btn btn-sm" style="background:#25d366; color:#fff; padding:4px 10px; font-size:.72rem;" href="https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WA</a></div>` : ''}</div></div>`;
+      return `<div class="notif-item" style="${n.read ? 'opacity:.6' : ''}"><span class="ni-ic"><i class="fa-solid ${esc(n.icon)}"></i></span><div style="flex:1;">${esc(n.text)}<small>${timeAgo(n.ts)}</small>${canAct ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${ap.status === 'pendiente' ? `<button class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-confirm="${esc(ap.id)}" data-notif-id="${esc(n.id)}">Confirmar</button>` : ''}<button class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-reschedule="${esc(ap.id)}">Reprogramar</button><a class="btn btn-sm" style="background:#25d366; color:#fff; padding:4px 10px; font-size:.72rem;" href="https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WA</a></div>` : ''}</div></div>`;
     }).join('')
     : `<div class="empty" style="padding:24px;"><i class="fa-regular fa-bell"></i>No tienes notificaciones.</div>`);
   $('#notifAllRead')?.addEventListener('click', () => { DB.notifications.forEach(n => { if (n.userId === currentUser.id) n.read = true; }); saveDB(); renderNotifs(); });
@@ -1025,6 +1039,13 @@ function patientConfirmAppt(apptId, notifId) {
   if (currentUser?.role === 'paciente') renderPatient(); else refreshApptViews();
   toast('¡Asistencia confirmada! Te esperamos.', 'success');
 }
+/* Delegación para las acciones de la campanita de notificaciones */
+document.addEventListener('click', e => {
+  const confirmBtn = e.target.closest('[data-appt-confirm]');
+  if (confirmBtn) { patientConfirmAppt(confirmBtn.dataset.apptConfirm, confirmBtn.dataset.notifId); return; }
+  const reschedBtn = e.target.closest('[data-appt-reschedule]');
+  if (reschedBtn) { $('#notifPanel').classList.remove('open'); rescheduleAppt(reschedBtn.dataset.apptReschedule); }
+});
 
 /* ---------- Router de vistas ---------- */
 function showView(v) {
@@ -1046,12 +1067,22 @@ function showView(v) {
   window.scrollTo({ top: 0 });
 }
 $('#logoLink').addEventListener('click', e => { e.preventDefault(); showView('public'); setTimeout(() => $('#inicio').scrollIntoView({ behavior: 'smooth' }), 50); });
+const mobileMenu = $('#mobileMenu'), hamburger = $('#hamburger');
+function setMobileMenu(open) {
+  mobileMenu.classList.toggle('open', open);
+  mobileMenu.setAttribute('aria-hidden', String(!open));
+  hamburger.setAttribute('aria-expanded', String(open));
+  hamburger.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+}
 $$('#navLinks a, #mobileMenu a').forEach(a => a.addEventListener('click', e => {
-  if (a.getAttribute('href')?.startsWith('#')) { showView('public'); $('#mobileMenu').classList.remove('open'); }
+  if (a.getAttribute('href')?.startsWith('#')) showView('public');
+  setMobileMenu(false);
 }));
-$('#hamburger').addEventListener('click', () => $('#mobileMenu').classList.toggle('open'));
+hamburger.addEventListener('click', () => setMobileMenu(!mobileMenu.classList.contains('open')));
+document.addEventListener('click', e => { if (!mobileMenu.contains(e.target) && !hamburger.contains(e.target)) setMobileMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMobileMenu(false); });
 $('#btnBookNav').addEventListener('click', () => openAppt());
-$('#btnBookNavM').addEventListener('click', () => { $('#mobileMenu').classList.remove('open'); openAppt(); });
+$('#btnBookNavM').addEventListener('click', () => { setMobileMenu(false); openAppt(); });
 $('#btnHeroBook').addEventListener('click', () => openAppt());
 window.addEventListener('scroll', () => {
   $('#navbar').classList.toggle('scrolled', scrollY > 30);
@@ -1182,7 +1213,8 @@ function startCrop(kind, dataUrl) {
     : (DB.settings.profile.presetCovers || DEFAULT_COVERS);
   const w = kind === 'avatar' ? '56px' : '92px';
   const br = kind === 'avatar' ? '50%' : '10px';
-  $('#cropPresets').innerHTML = list.length ? `<p style="font-size:.82rem; color:var(--muted); margin:0 0 8px;">O elige una predeterminada del consultorio:</p><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${list.map(p => `<img src="${esc(p)}" alt="Predeterminada" style="width:${w}; height:56px; object-fit:cover; border-radius:${br}; cursor:pointer; border:2px solid var(--border); transition:.15s;" onclick="applyPreset('${esc(p)}')">`).join('')}</div>` : '';
+  $('#cropPresets').innerHTML = list.length ? `<p style="font-size:.82rem; color:var(--muted); margin:0 0 8px;">O elige una predeterminada del consultorio:</p><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${list.map((p, i) => `<img src="${esc(p)}" alt="Predeterminada" data-preset-idx="${i}" style="width:${w}; height:56px; object-fit:cover; border-radius:${br}; cursor:pointer; border:2px solid var(--border); transition:.15s;">`).join('')}</div>` : ''; 
+  $$('#cropPresets [data-preset-idx]').forEach(img => img.addEventListener('click', () => applyPreset(list[+img.dataset.presetIdx])));
   const editorWrap = $('#cropEditorWrap');
   if (dataUrl) {
     editorWrap.style.display = 'block';
@@ -1325,7 +1357,7 @@ function renderNextAppt(u) {
 }
 function renderMyCoupons(u) {
   const list = (u.coupons || []).filter(c => !c.used && c.expires >= dISO(0));
-  $('#myCoupons').innerHTML = list.length ? list.map(c => `<div class="coupon-code" style="margin-bottom:8px;"><span style="flex:1;">${esc(c.code)} · −${c.pct}%</span><button class="mini-btn" onclick="copyCode('${esc(c.code)}')"><i class="fa-solid fa-copy"></i></button></div>`).join('') : '<p style="color:var(--muted); font-size:.85rem;">No tienes cupones activos. ¡Regístrate con un código de referido para ganar uno!</p>';
+  $('#myCoupons').innerHTML = list.length ? list.map(c => `<div class="coupon-code" style="margin-bottom:8px;"><span style="flex:1;">${esc(c.code)} · −${c.pct}%</span><button class="mini-btn" data-copy-coupon="${esc(c.code)}"><i class="fa-solid fa-copy"></i></button></div>`).join('') : '<p style="color:var(--muted); font-size:.85rem;">No tienes cupones activos. ¡Regístrate con un código de referido para ganar uno!</p>';
 }
 
 /* --- Muro / publicaciones --- */

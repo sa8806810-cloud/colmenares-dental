@@ -16,12 +16,22 @@ function showView(v) {
   window.scrollTo({ top: 0 });
 }
 $('#logoLink').addEventListener('click', e => { e.preventDefault(); showView('public'); setTimeout(() => $('#inicio').scrollIntoView({ behavior: 'smooth' }), 50); });
+const mobileMenu = $('#mobileMenu'), hamburger = $('#hamburger');
+function setMobileMenu(open) {
+  mobileMenu.classList.toggle('open', open);
+  mobileMenu.setAttribute('aria-hidden', String(!open));
+  hamburger.setAttribute('aria-expanded', String(open));
+  hamburger.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+}
 $$('#navLinks a, #mobileMenu a').forEach(a => a.addEventListener('click', e => {
-  if (a.getAttribute('href')?.startsWith('#')) { showView('public'); $('#mobileMenu').classList.remove('open'); }
+  if (a.getAttribute('href')?.startsWith('#')) showView('public');
+  setMobileMenu(false);
 }));
-$('#hamburger').addEventListener('click', () => $('#mobileMenu').classList.toggle('open'));
+hamburger.addEventListener('click', () => setMobileMenu(!mobileMenu.classList.contains('open')));
+document.addEventListener('click', e => { if (!mobileMenu.contains(e.target) && !hamburger.contains(e.target)) setMobileMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMobileMenu(false); });
 $('#btnBookNav').addEventListener('click', () => openAppt());
-$('#btnBookNavM').addEventListener('click', () => { $('#mobileMenu').classList.remove('open'); openAppt(); });
+$('#btnBookNavM').addEventListener('click', () => { setMobileMenu(false); openAppt(); });
 $('#btnHeroBook').addEventListener('click', () => openAppt());
 window.addEventListener('scroll', () => {
   $('#navbar').classList.toggle('scrolled', scrollY > 30);

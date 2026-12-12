@@ -91,10 +91,10 @@
           <button id="menuLogout"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</button>
         </div>
       </div>
-      <button class="icon-btn hamburger" id="hamburger" aria-label="Abrir menú"><i class="fa-solid fa-bars"></i></button>
+      <button class="icon-btn hamburger" id="hamburger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobileMenu"><i class="fa-solid fa-bars"></i></button>
     </div>
   </div>
-  <div class="mobile-menu" id="mobileMenu">
+  <nav class="mobile-menu" id="mobileMenu" aria-label="Navegación móvil" aria-hidden="true">
     <a href="#inicio">Inicio</a><a href="#servicios">Servicios</a><a href="#nosotros">Nosotros</a>
     <a href="#galeria">Galería</a><a href="#testimonios">Testimonios</a><a href="#blog">Blog</a><a href="#contacto">Contacto</a>
     <div style="display:flex; gap:9px; margin-top:14px; flex-wrap:wrap;">
@@ -102,7 +102,7 @@
       <button class="btn btn-outline btn-sm" id="btnRegisterM">Registrarse</button>
       <button class="btn btn-accent btn-sm" id="btnBookNavM">Agendar cita</button>
     </div>
-  </div>
+  </nav>
 </header>
 
 <!-- ============ VISTA PÚBLICA ============ -->
