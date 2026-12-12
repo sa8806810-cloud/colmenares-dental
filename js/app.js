@@ -569,7 +569,9 @@ function setTheme(t) {
   $('#themeToggle').innerHTML = `<i class="fa-solid ${ic}"></i>`;
   const mt = $('#modTheme'), at = $('#adminTheme'); if (mt) mt.innerHTML = `<i class="fa-solid ${ic}"></i>`; if (at) at.innerHTML = `<i class="fa-solid ${ic}"></i>`;
 }
-setTheme(localStorage.getItem('cds_theme') || 'light');
+const preferredTheme = localStorage.getItem('cds_theme') ||
+  (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+setTheme(preferredTheme);
 $('#themeToggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 $('#modTheme')?.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 $('#adminTheme')?.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
@@ -1051,15 +1053,32 @@ window.addEventListener('scroll', () => {
 $('#topFloat').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
 /* ---------- Accesibilidad ---------- */
-let fontSize = DB.settings.fonts.size;
-$('#a11yFontPlus').addEventListener('click', () => { fontSize = Math.min(22, fontSize + 1); document.documentElement.style.setProperty('--fs', fontSize + 'px'); });
-$('#a11yFontMinus').addEventListener('click', () => { fontSize = Math.max(13, fontSize - 1); document.documentElement.style.setProperty('--fs', fontSize + 'px'); });
-$('#a11yContrast').addEventListener('click', e => { document.body.classList.toggle('hc'); e.currentTarget.classList.toggle('active'); });
-$('#a11yAnim').addEventListener('click', e => { document.body.classList.toggle('no-anim'); e.currentTarget.classList.toggle('active'); });
+let fontSize = Math.min(22, Math.max(13, +(localStorage.getItem('cds_a11y_font') || DB.settings.fonts.size)));
+const savedContrast = localStorage.getItem('cds_a11y_contrast') === '1';
+const savedAnimation = localStorage.getItem('cds_a11y_animation') === '1';
+document.documentElement.style.setProperty('--fs', fontSize + 'px');
+document.body.classList.toggle('hc', savedContrast);
+document.body.classList.toggle('no-anim', savedAnimation);
+$('#a11yContrast').classList.toggle('active', savedContrast);
+$('#a11yAnim').classList.toggle('active', savedAnimation);
+function setA11yMenu(open) {
+  $('#a11yBar').classList.toggle('open', open);
+  $('#a11yToggle').classList.toggle('open', open);
+  $('#a11yToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  localStorage.setItem('cds_a11y_open', open ? '1' : '0');
+}
+$('#a11yToggle').addEventListener('click', () => setA11yMenu(!$('#a11yBar').classList.contains('open')));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setA11yMenu(false); });
+setA11yMenu(localStorage.getItem('cds_a11y_open') === '1');
+$('#a11yFontPlus').addEventListener('click', () => { fontSize = Math.min(22, fontSize + 1); document.documentElement.style.setProperty('--fs', fontSize + 'px'); localStorage.setItem('cds_a11y_font', String(fontSize)); });
+$('#a11yFontMinus').addEventListener('click', () => { fontSize = Math.max(13, fontSize - 1); document.documentElement.style.setProperty('--fs', fontSize + 'px'); localStorage.setItem('cds_a11y_font', String(fontSize)); });
+$('#a11yContrast').addEventListener('click', e => { document.body.classList.toggle('hc'); e.currentTarget.classList.toggle('active'); localStorage.setItem('cds_a11y_contrast', document.body.classList.contains('hc') ? '1' : '0'); });
+$('#a11yAnim').addEventListener('click', e => { document.body.classList.toggle('no-anim'); e.currentTarget.classList.toggle('active'); localStorage.setItem('cds_a11y_animation', document.body.classList.contains('no-anim') ? '1' : '0'); });
 $('#a11yReset').addEventListener('click', () => {
   fontSize = DB.settings.fonts.size; document.documentElement.style.setProperty('--fs', fontSize + 'px');
   document.body.classList.remove('hc', 'no-anim');
   $('#a11yContrast').classList.remove('active'); $('#a11yAnim').classList.remove('active');
+  ['cds_a11y_font', 'cds_a11y_contrast', 'cds_a11y_animation'].forEach(key => localStorage.removeItem(key));
   if (DB.settings.animations === false) document.body.classList.add('no-anim');
   toast('Accesibilidad restablecida.', 'success');
 });
