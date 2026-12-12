@@ -203,6 +203,7 @@ footer{background:linear-gradient(180deg,var(--bg-soft),var(--surface)); border-
 .float-btn{position:fixed; z-index:1100; width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.4rem; box-shadow:var(--shadow-lg); border:none; transition:.25s;}
 .float-btn:hover{transform:scale(1.08);}
 .float-wa{bottom:22px; left:22px; background:#25d366; color:#fff;}
+.panel-active #waFloat,.panel-active #chatBtn,.panel-active #chatPanel{display:none!important;}
 .float-top{bottom:22px; right:22px; background:var(--primary); color:#fff; opacity:0; pointer-events:none;}
 .float-top.show{opacity:1; pointer-events:auto;}
 .chat-btn{bottom:92px; right:22px; background:linear-gradient(135deg,var(--primary),var(--primary-2)); color:#fff;}

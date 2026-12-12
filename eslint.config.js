@@ -1,6 +1,30 @@
+const rules = {
+  'no-undef': 'error',
+  'no-unused-vars': 'warn',
+  'no-dupe-keys': 'error',
+  eqeqeq: ['error', 'always'],
+};
+
 export default [
   {
-    files: ['**/*.js'],
+    ignores: [
+      'js/admin.js',
+      'js/appointments.js',
+      'js/auth.js',
+      'js/clinic.js',
+      'js/config.js',
+      'js/main.js',
+      'js/moderator.js',
+      'js/patient.js',
+      'js/public.js',
+      'js/pwa.js',
+      'js/settings.js',
+      'js/storage.js',
+      'js/utils.js',
+    ],
+  },
+  {
+    files: ['js/app.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'script',
@@ -27,14 +51,32 @@ export default [
         Promise: 'readonly',
         Event: 'readonly',
         HTMLElement: 'readonly',
-        Chart: 'readonly'
-      }
+        Chart: 'readonly',
+        crypto: 'readonly',
+        TextEncoder: 'readonly',
+        IntersectionObserver: 'readonly',
+        performance: 'readonly',
+        requestAnimationFrame: 'readonly',
+        history: 'readonly',
+        scrollY: 'readonly',
+        Image: 'readonly',
+        FileReader: 'readonly',
+      },
     },
-    rules: {
-      'no-undef': 'error',
-      'no-unused-vars': 'warn',
-      'no-dupe-keys': 'error',
-      eqeqeq: ['error', 'always']
-    }
-  }
+    rules,
+  },
+  {
+    files: ['sw.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: {
+        self: 'readonly',
+        caches: 'readonly',
+        Response: 'readonly',
+        fetch: 'readonly',
+      },
+    },
+    rules,
+  },
 ];

@@ -2,6 +2,9 @@
 .panel-layout{display:grid; grid-template-columns:262px 1fr; min-height:100vh;}
 .sidebar{background:var(--surface); border-right:1px solid var(--border); padding:22px 14px; position:sticky; top:0; height:100vh; overflow:auto;}
 .sidebar .logo{padding:0 8px 18px; border-bottom:1px solid var(--border); margin-bottom:16px;}
+.sidebar .logo>span:last-child{min-width:0;}
+.sidebar .logo b{max-width:100%;white-space:normal;font-size:1rem;}
+.sidebar .logo small{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.2;letter-spacing:.08em;}
 .side-link{display:flex; align-items:center; gap:12px; padding:11px 14px; border-radius:11px; color:var(--muted); font-weight:500; font-size:.92rem; margin-bottom:3px; transition:.2s; width:100%; background:none; border:none; text-align:left; box-sizing:border-box;}
 .side-link i{width:20px; text-align:center;}
 .side-link:hover{background:var(--primary-soft); color:var(--primary);}

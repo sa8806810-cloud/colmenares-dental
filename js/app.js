@@ -2327,6 +2327,7 @@ function showView(v) {
   $('#modView').style.display = v === 'mod' && !maint ? '' : 'none';
   $('#adminView').style.display = v === 'admin' && !maint ? '' : 'none';
   $('#footer').style.display = v === 'public' && !maint ? '' : 'none';
+  document.body.classList.toggle('panel-active', !maint && (v === 'admin' || v === 'mod'));
   // Evita IDs duplicados entre paneles al alternar entre moderación y administración
   if (v === 'mod' && currentUser?.role === 'admin') $('#adminContent').innerHTML = '';
   if (v === 'admin') $('#modContent').innerHTML = '';
