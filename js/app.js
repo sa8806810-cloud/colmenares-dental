@@ -4104,7 +4104,38 @@ $('#btnDeleteAccount').addEventListener('click', () =>
 
 /* --- Vista de visitante / perfil público (propio o de otro paciente) --- */
 let prevViewBeforeVisitor = 'public';
-function openPublicProfile(userId) {
+async function openPublicProfile(userId) {
+  if (window.DATA_BACKEND === 'supabase') {
+    prevViewBeforeVisitor =
+      $('#patientView').style.display !== 'none'
+        ? 'patient'
+        : $('#modView').style.display !== 'none'
+          ? 'mod'
+          : $('#adminView').style.display !== 'none'
+            ? 'admin'
+            : 'public';
+    try {
+      const profile = await window.dataSupabase.getPublicProfile(userId);
+      if (!profile) {
+        toast('Este perfil no está disponible públicamente.', 'warn');
+        return;
+      }
+      if (profile.cover) $('#vCover').src = profile.cover; else $('#vCover').removeAttribute('src');
+      if (profile.avatar) $('#vAvatar').src = profile.avatar; else $('#vAvatar').removeAttribute('src');
+      $('#vName').textContent = profile.name;
+      $('#vHandle').textContent = '';
+      $('#vBio').textContent = profile.bio;
+      $('#vBadges').innerHTML = '';
+      $('#vPublicInfo').innerHTML = '';
+      $('#vPosts').innerHTML = '<p style="color:var(--muted);">Sin publicaciones públicas.</p>';
+      $('#vReviews').innerHTML = '<p style="color:var(--muted);">Sin reseñas publicadas.</p>';
+      showView('visitor');
+    } catch (error) {
+      console.error('No se pudo cargar el perfil público:', error);
+      toast('No se pudo cargar el perfil público.', 'error');
+    }
+    return;
+  }
   const u = DB.users.find((x) => x.id === userId);
   if (!u) return;
   prevViewBeforeVisitor =

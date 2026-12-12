@@ -103,5 +103,23 @@
     };
   }
 
-  global.dataSupabase = Object.freeze({ loadPublicSiteData });
+  async function getPublicProfile(profileId) {
+    const supabase = await getClient();
+    const { data, error } = await supabase
+      .from('public_profiles_view')
+      .select('id,nombre,avatar_path,cover_path,biografia_publica')
+      .eq('id', profileId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return {
+      id: data.id,
+      name: data.nombre || '',
+      avatar: publicAsset(supabase, 'profile-photos', data.avatar_path),
+      cover: publicAsset(supabase, 'profile-covers', data.cover_path),
+      bio: data.biografia_publica || '',
+    };
+  }
+
+  global.dataSupabase = Object.freeze({ loadPublicSiteData, getPublicProfile });
 })(window);

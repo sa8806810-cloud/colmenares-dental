@@ -133,20 +133,6 @@ create policy public_profiles_update_self_or_admin on public.public_profiles for
   using (user_id = (select auth.uid()) or private.has_any_role(array['administrador']))
   with check (user_id = (select auth.uid()) or private.has_any_role(array['administrador']));
 
--- Proyección que aplica privacidad por campo. El cliente no lee directamente visibility ni campos ocultos.
-create or replace view public.public_profile_directory with (security_barrier = true) as
-select pp.user_id,
-  case when pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) or pp.visibility ->> 'nickname' = 'publica' then pp.nickname end as nickname,
-  case when pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) or pp.visibility ->> 'bio' = 'publica' then pp.bio end as bio,
-  case when pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) or pp.visibility ->> 'city' = 'publica' then pp.city end as city,
-  case when pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) or pp.visibility ->> 'job' = 'publica' then pp.job end as job,
-  case when pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) or pp.visibility ->> 'interests' = 'publica' then pp.interests end as interests,
-  case when pp.is_public or pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) then p.full_name end as display_name,
-  case when pp.is_public or pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']) then p.avatar_path end as avatar_path
-from public.public_profiles pp
-join public.profiles p on p.id = pp.user_id
-where pp.is_public or pp.user_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']);
-
 create policy patient_private_read_owner_or_staff on public.patient_private_details for select to authenticated
   using (patient_id = (select auth.uid()) or private.has_any_role(array['moderador','administrador']));
 create policy patient_private_write_owner_or_staff on public.patient_private_details for all to authenticated
@@ -380,7 +366,7 @@ revoke update, delete on public.audit_logs from anon, authenticated;
 revoke update on public.notifications from authenticated;
 grant update (is_read) on public.notifications to authenticated;
 revoke select on public.public_profiles from anon, authenticated;
-grant select on public.public_profile_directory to anon, authenticated;
+-- La proyección pública se define en supabase/fix-views.sql.
 
 -- Storage: MIME y tamaño se verifican en el bucket; autorización por ruta y rol.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
