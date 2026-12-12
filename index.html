@@ -414,13 +414,13 @@
           <div class="composer">
             <div style="display:flex; gap:12px; align-items:flex-start;">
               <img id="composerAvatar" src="" alt="Tu foto" style="width:44px;height:44px;border-radius:50%;object-fit:cover;">
-              <textarea id="composerText" placeholder="¿Cómo va tu sonrisa hoy?" maxlength="600"></textarea>
+              <textarea id="composerText" aria-label="Texto de la publicación" placeholder="¿Cómo va tu sonrisa hoy?" maxlength="600"></textarea>
             </div>
             <div id="composerImgPreview" style="display:none; margin-top:10px;"><img id="composerImg" src="" alt="Foto adjunta" style="max-height:180px; border-radius:12px;"></div>
             <div class="composer-bar">
               <button class="btn btn-ghost btn-sm" id="btnComposerPhoto"><i class="fa-solid fa-image" style="color:var(--success);"></i> Foto</button>
               <button class="btn btn-ghost btn-sm" id="btnComposerEmoji"><i class="fa-regular fa-face-smile" style="color:#f5b301;"></i> Sentimiento</button>
-              <select class="select" id="composerPrivacy" style="width:auto; padding:8px 12px; font-size:.85rem;">
+              <select class="select" id="composerPrivacy" aria-label="Privacidad de la publicación" style="width:auto; padding:8px 12px; font-size:.85rem;">
                 <option value="publica">🌐 Público</option><option value="privada">🔒 Solo yo</option>
               </select>
               <button class="btn btn-primary btn-sm" id="btnPost" style="margin-left:auto;"><i class="fa-solid fa-paper-plane"></i> Publicar</button>
@@ -481,8 +481,8 @@
       <div class="grid-2" style="align-items:start;">
         <div class="mini-card">
           <h4><i class="fa-solid fa-pen-to-square"></i> Dejar una reseña</h4>
-          <div class="field"><label>Tu calificación</label>
-            <div id="reviewStars" style="font-size:1.7rem; cursor:pointer; color:var(--border);"></div>
+          <div class="field"><label id="lblCalificacion">Tu calificación</label>
+            <div id="reviewStars" role="radiogroup" aria-labelledby="lblCalificacion" style="font-size:1.7rem; cursor:pointer; color:var(--border);"></div>
           </div>
           <div class="field"><label for="reviewText">Comentario</label><textarea class="textarea" id="reviewText" rows="3" placeholder="Cuéntanos cómo fue tu experiencia..."></textarea></div>
           <button class="btn btn-primary btn-block" id="btnSubmitReview"><i class="fa-solid fa-paper-plane"></i> Enviar reseña</button>
@@ -498,16 +498,19 @@
         <div>
           <div class="mini-card">
             <h4><i class="fa-solid fa-key"></i> Seguridad</h4>
-            <div class="field"><label for="cfgNewPass">Nueva contraseña</label><input class="input" type="password" id="cfgNewPass" placeholder="Mínimo 8 caracteres"><div class="pw-meter"><div id="cfgPwBar"></div></div></div>
-            <div class="field"><label for="cfgNewEmail">Correo electrónico</label><input class="input" type="email" id="cfgNewEmail"></div>
-            <button class="btn btn-primary btn-sm" id="btnSaveSecurity"><i class="fa-solid fa-floppy-disk"></i> Guardar cambios</button>
+            <form id="securitySettingsForm" novalidate>
+              <input type="email" id="cfgUsername" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
+              <div class="field"><label for="cfgNewPass">Nueva contraseña</label><input class="input" type="password" id="cfgNewPass" autocomplete="new-password" placeholder="Mínimo 8 caracteres"><div class="pw-meter"><div id="cfgPwBar"></div></div></div>
+              <div class="field"><label for="cfgNewEmail">Correo electrónico</label><input class="input" type="email" id="cfgNewEmail" autocomplete="email"></div>
+              <button class="btn btn-primary btn-sm" id="btnSaveSecurity" type="submit"><i class="fa-solid fa-floppy-disk"></i> Guardar cambios</button>
+            </form>
           </div>
           <div class="mini-card">
             <h4><i class="fa-solid fa-bell"></i> Notificaciones y recordatorios</h4>
-            <div class="switch-row"><span>Recordatorios por WhatsApp<br><small style="color:var(--muted);">24 horas antes de tu cita</small></span><label class="switch"><input type="checkbox" id="prefWa"><span class="sl"></span></label></div>
-            <div class="switch-row"><span>Recordatorios por correo</span><label class="switch"><input type="checkbox" id="prefEmail"><span class="sl"></span></label></div>
-            <div class="switch-row"><span>Avisos y promociones del consultorio</span><label class="switch"><input type="checkbox" id="prefPromo"><span class="sl"></span></label></div>
-            <div class="switch-row" style="border:none;"><span>Perfil público visible para otros pacientes</span><label class="switch"><input type="checkbox" id="prefPublic"><span class="sl"></span></label></div>
+            <div class="switch-row"><span>Recordatorios por WhatsApp<br><small style="color:var(--muted);">24 horas antes de tu cita</small></span><label class="switch" aria-label="Recordatorios por WhatsApp"><input type="checkbox" id="prefWa"><span class="sl"></span></label></div>
+            <div class="switch-row"><span>Recordatorios por correo</span><label class="switch" aria-label="Recordatorios por correo"><input type="checkbox" id="prefEmail"><span class="sl"></span></label></div>
+            <div class="switch-row"><span>Avisos y promociones del consultorio</span><label class="switch" aria-label="Avisos y promociones del consultorio"><input type="checkbox" id="prefPromo"><span class="sl"></span></label></div>
+            <div class="switch-row" style="border:none;"><span>Perfil público visible para otros pacientes</span><label class="switch" aria-label="Perfil público visible para otros pacientes"><input type="checkbox" id="prefPublic"><span class="sl"></span></label></div>
           </div>
         </div>
         <div>
@@ -635,7 +638,7 @@
     <div class="modal-body">
       <div class="auth-hero"><i class="fa-solid fa-tooth"></i><h4 style="color:#fff; margin:0;">Bienvenido de nuevo</h4><p style="margin:0; font-size:.85rem; opacity:.9;">Accede a tu perfil, citas y más.</p></div>
       <form id="loginForm" novalidate>
-        <div class="field"><label for="loginEmail">Correo electrónico</label><input class="input" type="email" id="loginEmail" autocomplete="email" required><span class="err-msg">Ingresa un correo válido.</span></div>
+        <div class="field"><label for="loginEmail">Correo electrónico</label><input class="input" type="email" id="loginEmail" autocomplete="username" required><span class="err-msg">Ingresa un correo válido.</span></div>
         <div class="field"><label for="loginPass">Contraseña</label><input class="input" type="password" id="loginPass" autocomplete="current-password" required><span class="err-msg">Ingresa tu contraseña.</span></div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
           <label class="check"><input type="checkbox" id="loginRemember" checked> Recordarme</label>
@@ -661,7 +664,7 @@
           <div class="field"><label for="regEmail">Correo electrónico *</label><input class="input" id="regEmail" type="email" autocomplete="email"><span class="err-msg">Ingresa un correo válido.</span></div>
         </div>
         <div class="form-row">
-          <div class="field"><label for="regPhone">Teléfono *</label><input class="input" id="regPhone" type="tel" placeholder="353 000 0000"><span class="err-msg">Ingresa un teléfono válido (10 dígitos).</span></div>
+          <div class="field"><label for="regPhone">Teléfono *</label><input class="input" id="regPhone" type="tel" autocomplete="tel" placeholder="353 000 0000"><span class="err-msg">Ingresa un teléfono válido (10 dígitos).</span></div>
           <div class="field"><label for="regBirth">Fecha de nacimiento *</label><input class="input" id="regBirth" type="date"><span class="err-msg">Selecciona tu fecha de nacimiento.</span></div>
         </div>
         <div class="form-row">
@@ -685,15 +688,16 @@
     <div class="modal-body">
       <p style="color:var(--muted); font-size:.92rem;">Ingresa tu correo y te enviaremos un código de verificación (simulado en pantalla).</p>
       <form id="forgotForm">
-        <div class="field"><label for="forgotEmail">Correo electrónico</label><input class="input" type="email" id="forgotEmail" required></div>
+        <div class="field"><label for="forgotEmail">Correo electrónico</label><input class="input" type="email" id="forgotEmail" autocomplete="email" required></div>
         <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-envelope"></i> Enviar código</button>
       </form>
-      <div id="forgotStep2" style="display:none; margin-top:18px;">
+      <form id="forgotResetForm" style="display:none; margin-top:18px;">
+        <input type="email" id="forgotUsername" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
         <div class="demo-note" style="text-align:center; font-size:1rem;">Tu código (simulado): <b id="forgotCode" style="font-size:1.3rem; letter-spacing:.2em;"></b></div>
-        <div class="field" style="margin-top:14px;"><label for="forgotNewPass">Nueva contraseña</label><input class="input" type="password" id="forgotNewPass"></div>
+        <div class="field" style="margin-top:14px;"><label for="forgotNewPass">Nueva contraseña</label><input class="input" type="password" id="forgotNewPass" autocomplete="new-password"></div>
         <div class="field"><label for="forgotCodeInput">Código de verificación</label><input class="input" id="forgotCodeInput" placeholder="Ingresa el código"></div>
-        <button class="btn btn-accent btn-block" id="btnResetPass"><i class="fa-solid fa-key"></i> Restablecer contraseña</button>
-      </div>
+        <button class="btn btn-accent btn-block" id="btnResetPass" type="submit"><i class="fa-solid fa-key"></i> Restablecer contraseña</button>
+      </form>
     </div>
   </div>
 </div>
@@ -732,7 +736,7 @@
           <div class="field"><label for="apDate">Fecha *</label><input class="input" type="date" id="apDate"><span class="err-msg">Selecciona una fecha válida (sin domingos).</span></div>
           <div class="field"><label for="apCoupon">Cupón (opcional)</label><input class="input" id="apCoupon" placeholder="Ej. SONRISA10"></div>
         </div>
-        <div class="field"><label>Horario disponible *</label><div class="slot-grid" id="apSlots"></div><span class="hint" id="apSlotsHint">Selecciona una fecha para ver los horarios.</span></div>
+        <div class="field"><label id="lblHorarioDisponible">Horario disponible *</label><div class="slot-grid" id="apSlots" role="group" aria-labelledby="lblHorarioDisponible"></div><span class="hint" id="apSlotsHint">Selecciona una fecha para ver los horarios.</span></div>
         <div class="field"><label for="apNotes">Comentarios (opcional)</label><textarea class="textarea" id="apNotes" rows="2" placeholder="Cuéntanos brevemente tu motivo..."></textarea></div>
         <div id="apError" style="display:none; background:#fde2e2; color:#b91c1c; border-radius:10px; padding:10px 14px; font-size:.85rem; margin-bottom:14px;"></div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -813,7 +817,7 @@
       <div id="cropPresets"></div>
       <div id="cropEditorWrap">
         <div class="crop-box" id="cropBox"><img id="cropImg" src="" alt="Imagen a recortar"></div>
-        <div class="field" style="margin-top:16px;"><label for="cropZoom">Zoom</label><input type="range" id="cropZoom" min="1" max="3" step="0.05" value="1" style="width:100%; accent-color:var(--primary);"></div>
+        <div class="field" style="margin-top:16px;"><label for="cropZoom">Zoom</label><input type="range" id="cropZoom" aria-label="Zoom de la imagen" min="1" max="3" step="0.05" value="1" style="width:100%; accent-color:var(--primary);"></div>
         <p id="cropHint" style="font-size:.82rem; color:var(--muted);">Arrastra la imagen para encuadrarla.</p>
         <button class="btn btn-primary btn-block" id="btnCropSave"><i class="fa-solid fa-crop"></i> Guardar imagen recortada</button>
       </div>
@@ -843,7 +847,7 @@
     <div class="modal-head"><h3>¿Cómo fue tu experiencia?</h3><button class="close-x" data-close="surveyModal" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="modal-body">
       <p style="color:var(--muted);">Tu cita se completó. Cuéntanos cómo te fue y, si quieres, publica una reseña.</p>
-      <div class="field"><label>Calificación</label><div id="surveyStars" style="font-size:1.8rem; cursor:pointer; color:var(--border);"></div></div>
+      <div class="field"><label id="lblSurveyCalificacion">Calificación</label><div id="surveyStars" role="radiogroup" aria-labelledby="lblSurveyCalificacion" style="font-size:1.8rem; cursor:pointer; color:var(--border);"></div></div>
       <div class="field"><label for="surveyText">Comentario (opcional)</label><textarea class="textarea" id="surveyText" rows="3"></textarea></div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <button class="btn btn-primary" id="btnSurveySend" style="flex:1;"><i class="fa-solid fa-paper-plane"></i> Enviar</button>
@@ -918,8 +922,8 @@
 </div>
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
-<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;">
-<input type="file" id="importInput" accept=".json" style="display:none;">
+<input type="file" id="fileInput" aria-label="Seleccionar archivo de imagen" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;">
+<input type="file" id="importInput" aria-label="Seleccionar archivo de respaldo" accept=".json" style="display:none;">
 
   <script defer src="./js/app.js?v=6"></script>
 </body>

@@ -101,6 +101,8 @@ aunque varias usan `innerHTML` donde bastaría `textContent`.
      Sin riesgo de ejecución directa hoy (los códigos de promoción los crea el admin), pero conviene pasar a
      `data-` + `addEventListener` o usar `escAttr()` con `.replace(/\\/g,'\\\\')` y comillas escapadas.
    - `applyPreset('${esc(p)}')` en `startCrop` (1185) tiene el mismo patrón con URLs.
+   - **Corregidos 2026-12-12:** `copyCode` y `openAppt` de promociones/cupones; `setBlogCat` para categorías del blog;
+     `applyPreset` para URLs de avatares y portadas. Ahora usan atributos `data-*` escapados y listeners delegados con `closest`.
 2. **`escAttr`** existe (línea 314) pero no se usa en ninguno de los `onclick`.
 3. **Atributos de URL.** `safeUrl()` (línea 324) ya bloquea esquemas distintos de `http(s)`, `data:image`, `blob:` y rutas relativas,
    pero **no se aplica** a `p.img` en `postHTML` (1367), `#vPosts` (1849), `viewPatient` (2173) ni a `b.img` en `openBlog` (689).

@@ -7,22 +7,22 @@ No incluye lo que está después de la línea 300.
 
 Comentario de cabecera con las cuentas demo (admin, moderador, paciente).
 
-| Elemento | Línea | Qué hace |
-| --- | --- | --- |
-| `$`, `$$` | 12–13 | Atajos de `querySelector` / `querySelectorAll` |
-| `esc` | 14 | Escapa `& < > " '` para insertar texto de usuario en HTML |
-| `uid` | 15 | Genera identificadores únicos locales |
-| `money` | 16 | Formato de pesos con `es-MX` |
-| `dISO` | 17–24 | Fecha `AAAA-MM-DD` con desplazamiento en días |
-| `fmtDate`, `fmtDateShort` | 25–26 | Fechas legibles en español |
-| `timeAgo` | 27 | "hace X min / h / días" |
-| `initials`, `avatarFor` | 28–29 | Iniciales y avatar SVG de respaldo |
-| `starsHTML` | 30 | Estrellas de calificación |
-| `toast` | 31–36 | Notificaciones flotantes (inserta `msg` con `innerHTML`) |
-| `download` | 37–39 | Descarga de blobs (respaldos, CSV) |
-| `openModal`, `closeModal` | 40–41 | Control de modales y `overflow` del body |
-| `confirmAction` | 42–45 | Modal propio de confirmación (sustituye a `window.confirm`) |
-| Listeners globales | 46–48 | Cierre de modales por `data-close`, clic en overlay y tecla `Escape` (el modal 2FA queda excluido) |
+| Elemento                  | Línea | Qué hace                                                                                           |
+| ------------------------- | ----- | -------------------------------------------------------------------------------------------------- |
+| `$`, `$$`                 | 12–13 | Atajos de `querySelector` / `querySelectorAll`                                                     |
+| `esc`                     | 14    | Escapa `& < > " '` para insertar texto de usuario en HTML                                          |
+| `uid`                     | 15    | Genera identificadores únicos locales                                                              |
+| `money`                   | 16    | Formato de pesos con `es-MX`                                                                       |
+| `dISO`                    | 17–24 | Fecha `AAAA-MM-DD` con desplazamiento en días                                                      |
+| `fmtDate`, `fmtDateShort` | 25–26 | Fechas legibles en español                                                                         |
+| `timeAgo`                 | 27    | "hace X min / h / días"                                                                            |
+| `initials`, `avatarFor`   | 28–29 | Iniciales y avatar SVG de respaldo                                                                 |
+| `starsHTML`               | 30    | Estrellas de calificación                                                                          |
+| `toast`                   | 31–36 | Notificaciones flotantes (inserta `msg` con `innerHTML`)                                           |
+| `download`                | 37–39 | Descarga de blobs (respaldos, CSV)                                                                 |
+| `openModal`, `closeModal` | 40–41 | Control de modales y `overflow` del body                                                           |
+| `confirmAction`           | 42–45 | Modal propio de confirmación (sustituye a `window.confirm`)                                        |
+| Listeners globales        | 46–48 | Cierre de modales por `data-close`, clic en overlay y tecla `Escape` (el modal 2FA queda excluido) |
 
 ## 2. Base de datos en `localStorage` (líneas 50–60)
 
@@ -81,3 +81,4 @@ configuración de perfil (portadas, avatares, insignias, campos médicos extra),
   que debe revisar un profesional legal.
 - La ficha médica (`medical`) y el expediente (`records`) viven en el mismo objeto de usuario que se
   exporta en respaldos; hay que revisar cada punto de renderizado y exportación.
+
