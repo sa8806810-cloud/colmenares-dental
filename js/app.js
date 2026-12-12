@@ -1,13 +1,7 @@
 'use strict';
 
-/* =====================================================================
-   COLMENARES DENTAL STUDIO — Aplicación completa (simulación local)
-   Datos en localStorage. Cuentas demo:
-   Admin: admin@colmenares.com / Admin123!
-   Moderador: moderador@colmenares.com / Mod123!
-   Paciente: paciente@demo.com / Demo123!
-   ===================================================================== */
 'use strict';
+const DEMO_MODE = window.DEMO_MODE === true;
 /* ---------- Utilidades ---------- */
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -124,13 +118,13 @@ document.addEventListener('keydown', (e) => {
 const DB_KEY = 'cds_db_v1';
 const SCHEMA_KEY = 'cds_schema_version';
 const SCHEMA_VERSION = 2;
-const DEMO_PASSWORDS = {
+const DEMO_PASSWORDS = DEMO_MODE ? {
   'admin@colmenares.com': 'Admin123!',
   'moderador@colmenares.com': 'Mod123!',
   'paciente@demo.com': 'Demo123!',
   'roberto@mail.com': 'Demo123!',
   'fer@mail.com': 'Demo123!',
-};
+} : {};
 const DEFAULT_COVERS = [
   'https://images.unsplash.com/photo-1629909615184-74f495363b67?auto=format&fit=crop&w=1600&q=80',
   'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1600&q=80',
@@ -187,7 +181,7 @@ function mkUser(o) {
       phone: '',
       birth: '',
       avatar: '',
-      cover: DEFAULT_COVERS[0],
+      cover: DEMO_MODE ? DEFAULT_COVERS[0] : '',
       bio: '',
       createdAt: Date.now(),
       profile: mkProfile(),
@@ -207,6 +201,7 @@ function mkUser(o) {
   );
 }
 function seedDB() {
+  if (!DEMO_MODE) return seedProductionDB();
   const admin = mkUser({
     id: 'u_admin',
     name: 'Dra. Mariana Colmenares',
@@ -748,6 +743,7 @@ function seedDB() {
     referral: { reward: '10% de descuento' },
   };
   return {
+    demoSeed: true,
     users: [admin, mod, pac, pac2, pac3],
     services,
     doctors,
@@ -857,6 +853,67 @@ function seedDB() {
     settings,
   };
 }
+function seedProductionDB() {
+  const services = [
+    'Limpieza dental', 'Blanqueamiento dental', 'Ortodoncia', 'Resinas y caries', 'Endodoncia',
+    'Extracciones', 'Implantes dentales', 'Odontopediatría', 'Urgencias dentales',
+  ].map((name, index) => ({
+    id: `service_${index + 1}`,
+    name,
+    desc: '',
+    icon: 'fa-tooth',
+    price: null,
+    duration: 0,
+    postCare: '',
+    bookable: false,
+  }));
+  return {
+    demoSeed: false,
+    users: [], services, doctors: [], reviews: [], posts: [], comments: [], appointments: [], blog: [], faqs: [],
+    promos: [], convenios: [], coupons: [], inventory: [], gallery: [], messages: [], logs: [], notifications: [],
+    photos: [], payments: [], records: {}, waitlist: [], reports: [], bannedWords: [], beforeAfter: [], chatbotRules: [],
+    settings: {
+      name: 'Nombre del consultorio', logo: '', favicon: '', phone: '', whatsapp: '', address: '', email: '', mapUrl: '',
+      footerAbout: '', hoursText: 'Horario por configurar',
+      workHours: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null },
+      holidays: [], blockMinutes: 60, maxPerHour: 1,
+      colors: { primary: '#0F8B8D', secondary: '#0B6E70', accent: '#FF8A65', bg: '#ffffff', text: '#16323a' },
+      fonts: { title: 'Poppins', body: 'Inter', size: 16 },
+      hero: { title: 'Atención dental para tu bienestar', subtitle: 'Personaliza este mensaje con la información de tu consultorio.', img: '', btn1: 'Agendar cita', btn2: 'Llamar' },
+      heroCards: [{ title: '', sub: '' }, { title: '', sub: '' }, { title: '', sub: '' }],
+      about: '', aboutImg: '',
+      modules: { chatbot: false, triage: false, cotizador: false, blog: true, referidos: false, waitlist: false, pwa: true, inventario: true, pagos: true, odontograma: true },
+      sections: { servicios: true, nosotros: true, galeria: true, testimonios: true, promos: true, blog: true, cotizador: false, faq: true, contacto: true },
+      sectionTexts: {
+        servicios: { title: 'Servicios', sub: '' },
+        porque: { title: 'Por qué elegir el consultorio', sub: '' },
+        nosotros: { title: 'Nosotros', sub: '' },
+        galeria: { title: 'Galería', sub: '' },
+        testimonios: { title: 'Reseñas de pacientes', sub: '' },
+        promos: { title: 'Promociones', sub: '' },
+        blog: { title: 'Consejos de salud bucal', sub: '' },
+        faq: { title: 'Preguntas frecuentes', sub: '' },
+        contacto: { title: 'Contacto', sub: '' },
+      },
+      sectionsOrder: ['servicios', 'porque', 'nosotros', 'galeria', 'testimonios', 'promos', 'blog', 'faq', 'contacto'],
+      counters: Array.from({ length: 4 }, () => ({ val: 0, label: '' })),
+      whyItems: Array.from({ length: 4 }, () => ({ icon: 'fa-star', title: '', desc: '' })),
+      security: { maxAttempts: 5, lockMinutes: 5, inactivity: 30, twoFactor: true },
+      registrationOpen: true, maintenance: false, moderationRequired: true, customCss: '', radius: 16, shadows: true,
+      animations: true, container: 1200, darkDefault: false,
+      seo: { title: 'Consultorio dental', desc: '', keywords: '', og: '' },
+      banner: { active: false, text: '', start: '', end: '', color: '#0F8B8D' },
+      social: { facebook: '', instagram: '', tiktok: '', youtube: '' },
+      legal: {
+        privacy: 'AVISO DE PRIVACIDAD — PLANTILLA DE EJEMPLO\n\nCompleta la identidad del responsable, domicilio, finalidades, datos recabados, transferencias, medios para ejercer derechos y datos de contacto antes de publicar.',
+        terms: 'TÉRMINOS Y CONDICIONES — PLANTILLA DE EJEMPLO\n\nCompleta las condiciones de citas, pagos, cancelaciones, servicios y responsabilidades aplicables antes de publicar.',
+        reviewed: false,
+      },
+      profile: { wall: true, posts: true, photos: true, comments: true, publicProfiles: true, maxImgKB: 500, presetCovers: [], presetAvatars: [], customBadges: [], extraMedicalFields: [] },
+      referral: { reward: '' },
+    },
+  };
+}
 let DB;
 function backupCorruptStorage(raw) {
   try {
@@ -889,7 +946,12 @@ try {
   if (raw) {
     const parsed = JSON.parse(raw);
     if (!validateDatabaseShape(parsed)) throw new Error('Estructura de datos inválida');
-    DB = migrateDatabase(parsed);
+    const legacyDemo = parsed.demoSeed === true || parsed.users.some((user) => ['u_admin', 'u_mod', 'u_pac', 'u_pac2', 'u_pac3'].includes(user.id));
+    if (!DEMO_MODE && legacyDemo) {
+      DB = seedDB();
+      localStorage.removeItem('cds_session');
+      sessionStorage.removeItem('cds_session');
+    } else DB = migrateDatabase(parsed);
   } else {
     DB = seedDB();
   }
@@ -909,8 +971,8 @@ DB.schemaVersion = SCHEMA_VERSION;
 localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION));
 function ensureDBDefaults() {
   const s = DB.settings || {};
-  if (!Array.isArray(DB.beforeAfter) || !DB.beforeAfter.length) {
-    DB.beforeAfter = [
+  if (!Array.isArray(DB.beforeAfter)) {
+    DB.beforeAfter = DEMO_MODE ? [
       {
         id: 'ba1',
         title: 'Blanqueamiento profesional',
@@ -929,10 +991,10 @@ function ensureDBDefaults() {
         before: 'https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=1400&q=80',
         after: 'https://images.unsplash.com/photo-1541823709867-1b206113eafd?auto=format&fit=crop&w=1400&q=80',
       },
-    ];
+    ] : [];
   }
   if (!Array.isArray(DB.chatbotRules)) {
-    DB.chatbotRules = [
+    DB.chatbotRules = DEMO_MODE ? [
       {
         id: 'cr1',
         keywords: 'pago tarjeta meses transferencia efectivo',
@@ -953,26 +1015,25 @@ function ensureDBDefaults() {
           'Puedes usar el cupón SONRISA10 para un 10% de descuento o revisar nuestras ofertas vigentes en la sección de Promociones.',
         bookBtn: true,
       },
-    ];
+    ] : [];
   }
   if (s.logo === undefined) s.logo = '';
   if (s.favicon === undefined) s.favicon = '';
   if (s.footerAbout === undefined)
-    s.footerAbout =
-      'Tu consultorio dental de confianza en Pajacuarán, Michoacán. Cuidamos tu sonrisa con tecnología y calidez humana.';
+    s.footerAbout = DEMO_MODE ? 'Tu consultorio dental de confianza, con atención cercana para cada paciente.' : '';
   if (!s.timezone) s.timezone = 'America/Mexico_City';
   if (!s.sections) s.sections = {};
   if (s.sections.porque === undefined) s.sections.porque = true;
   if (!Array.isArray(s.counters)) {
-    s.counters = [
+    s.counters = DEMO_MODE ? [
       { val: 12, label: 'Años de trayectoria' },
       { val: 2500, label: 'Pacientes felices' },
       { val: 8500, label: 'Tratamientos realizados' },
       { val: 15, label: 'Convenios activos' },
-    ];
+    ] : Array.from({ length: 4 }, () => ({ val: 0, label: '' }));
   }
   if (!Array.isArray(s.whyItems)) {
-    s.whyItems = [
+    s.whyItems = DEMO_MODE ? [
       { icon: 'fa-user-doctor', title: 'Equipo experto', desc: 'Doctores con especialidad y actualización constante.' },
       {
         icon: 'fa-hand-holding-dollar',
@@ -989,10 +1050,10 @@ function ensureDBDefaults() {
         title: 'Urgencias el mismo día',
         desc: '¿Dolor intenso? Te atendemos hoy mismo, sin cita previa.',
       },
-    ];
+    ] : Array.from({ length: 4 }, () => ({ icon: 'fa-star', title: '', desc: '' }));
   }
   if (!s.sectionTexts) {
-    s.sectionTexts = {
+    s.sectionTexts = DEMO_MODE ? {
       servicios: {
         title: 'Cuidado completo para tu sonrisa',
         sub: 'Tratamientos preventivos, estéticos y de rehabilitación con materiales de primera calidad.',
@@ -1017,14 +1078,27 @@ function ensureDBDefaults() {
         title: 'Visítanos o escríbenos',
         sub: 'Estamos en el corazón de Pajacuarán. Agenda por teléfono, WhatsApp o desde esta página.',
       },
+    } : {
+      servicios: { title: 'Servicios', sub: '' },
+      porque: { title: 'Nuestro consultorio', sub: '' },
+      nosotros: { title: 'Nosotros', sub: '' },
+      galeria: { title: 'Galería', sub: '' },
+      testimonios: { title: 'Testimonios', sub: '' },
+      promos: { title: 'Promociones', sub: '' },
+      blog: { title: 'Blog', sub: '' },
+      faq: { title: 'Preguntas frecuentes', sub: '' },
+      contacto: { title: 'Contacto', sub: '' },
     };
   }
   if (!s.profile)
     s.profile = { wall: true, posts: true, photos: true, comments: true, publicProfiles: true, maxImgKB: 500 };
-  if (!Array.isArray(s.profile.presetCovers)) s.profile.presetCovers = [...DEFAULT_COVERS];
-  if (!Array.isArray(s.profile.presetAvatars)) s.profile.presetAvatars = [...DEFAULT_AVATARS];
+  if (!Array.isArray(s.profile.presetCovers)) s.profile.presetCovers = DEMO_MODE ? [...DEFAULT_COVERS] : [];
+  if (!Array.isArray(s.profile.presetAvatars)) s.profile.presetAvatars = DEMO_MODE ? [...DEFAULT_AVATARS] : [];
   if (!Array.isArray(s.profile.customBadges)) s.profile.customBadges = [];
   if (!Array.isArray(s.profile.extraMedicalFields)) s.profile.extraMedicalFields = [];
+  if (!s.legal) s.legal = {};
+  if (s.legal.reviewed === undefined) s.legal.reviewed = false;
+  if (!Array.isArray(s.heroCards)) s.heroCards = DEMO_MODE ? undefined : Array.from({ length: 3 }, () => ({ title: '', sub: '' }));
   if (!s.maxPerHour || s.maxPerHour < 1) s.maxPerHour = 1;
   // Horarios estructurados por doctor (fallback automático si faltan)
   (DB.doctors || []).forEach((d) => {
@@ -1316,25 +1390,47 @@ function applySettings() {
   $('#logoName').textContent = s.name;
   $('#logoNameF').textContent = s.name;
   $('#footerName').textContent = s.name;
+  $$('#modSidebar .logo b, #adminSidebar .logo b').forEach((name) => { name.textContent = s.name; });
   if ($('#footerAbout')) $('#footerAbout').textContent = s.footerAbout || '';
   $('#heroTitle').innerHTML = esc(s.hero.title).replace(/lo mejor/i, '<span class="hl">lo mejor</span>');
   $('#heroSubtitle').textContent = s.hero.subtitle;
-  $('#heroImg').src = s.hero.img;
+  if (s.hero.img) $('#heroImg').src = safeUrl(s.hero.img);
+  else $('#heroImg').removeAttribute('src');
   $('#heroBtn1').textContent = s.hero.btn1;
   $('#heroBtn2').textContent = s.hero.btn2;
   $('#aboutText').textContent = s.about;
-  $('#aboutImg').src = s.aboutImg;
+  if (s.aboutImg) $('#aboutImg').src = safeUrl(s.aboutImg);
+  else $('#aboutImg').removeAttribute('src');
+  $('#aboutImg').parentElement.style.display = s.aboutImg ? '' : 'none';
+  $('#aboutImg').closest('.grid-2').style.gridTemplateColumns = s.aboutImg ? '' : '1fr';
   $('#contactAddress').textContent = s.address;
   $('#contactPhone').textContent = s.phone;
+  $('#contactAddress').closest('.contact-card').style.display = s.address ? '' : 'none';
+  $('#contactPhone').closest('.contact-card').style.display = s.phone ? '' : 'none';
   $('#contactHours').innerHTML = esc(s.hoursText).replace(/\n/g, '<br>');
   $('#footerHours').innerHTML = esc(s.hoursText).replace(/\n/g, '<br>');
-  $('#footerContact').innerHTML = esc(s.address) + '<br><br>Tel: ' + esc(s.phone) + '<br>' + esc(s.email);
-  $('#mapFrame').src = s.mapUrl;
-  $('#btnWhatsApp').href =
-    `https://wa.me/${s.whatsapp}?text=${encodeURIComponent('Hola, quiero agendar una cita dental')}`;
-  $('#waFloat').href =
-    `https://wa.me/${s.whatsapp}?text=${encodeURIComponent('Hola, quiero información sobre una cita dental')}`;
-  $('#btnHeroCall').href = 'tel:+' + s.whatsapp;
+  $('#footerContact').innerHTML = [s.address, s.phone, s.email].filter(Boolean).map(esc).join('<br>');
+  const legalNotice = $('#legalReviewNotice');
+  if (legalNotice) legalNotice.hidden = s.legal?.reviewed === true;
+  const reviewMetric = $('#heroReviewMetric');
+  if (reviewMetric) reviewMetric.hidden = true;
+  if ($('#heroCounters')) $('#heroCounters').innerHTML = '';
+  if (s.mapUrl) {
+    $('#mapFrame').src = safeUrl(s.mapUrl);
+    $('#mapFrame').parentElement.style.display = '';
+  } else {
+    $('#mapFrame').removeAttribute('src');
+    $('#mapFrame').parentElement.style.display = 'none';
+  }
+  const waUrl = s.whatsapp ? `https://wa.me/${String(s.whatsapp).replace(/\D/g, '')}` : '';
+  $('#btnWhatsApp').hidden = !waUrl;
+  $('#btnWhatsApp').href = waUrl || '#contacto';
+  $('#waFloat').style.display = waUrl ? '' : 'none';
+  if (waUrl) $('#waFloat').href = `${waUrl}?text=${encodeURIComponent('Hola, quiero información sobre una cita dental')}`;
+  const phoneUrl = s.phone ? `tel:${String(s.phone).replace(/[^\d+]/g, '')}` : '';
+  $('#btnHeroCall').hidden = !phoneUrl;
+  $('#btnHeroCall').href = phoneUrl || '#contacto';
+  if ($('#btnContactCall')) { $('#btnContactCall').hidden = !phoneUrl; $('#btnContactCall').href = phoneUrl || '#contacto'; }
   const soc = $('#footerSocial').children;
   ['facebook', 'instagram', 'tiktok', 'youtube'].forEach((k, i) => {
     if (soc[i]) soc[i].href = s.social[k] || '#';
@@ -1346,23 +1442,23 @@ function applySettings() {
     const h2 = sec.querySelector('.section-head h2, h2');
     const p = sec.querySelector('.section-head p');
     if (h2 && txt.title) h2.textContent = txt.title;
-    if (p && txt.sub !== undefined && txt.sub !== '') p.textContent = txt.sub;
+    if (p && txt.sub !== undefined) p.textContent = txt.sub;
   });
   // Por qué elegirnos
   if ($('#whyGrid') && Array.isArray(s.whyItems)) {
-    $('#whyGrid').innerHTML = s.whyItems
+    $('#whyGrid').innerHTML = s.whyItems.filter((item) => item.title || item.desc)
       .map(
         (w) =>
           `<div class="card why-card reveal revealed"><span class="sv-ic" style="width:60px;height:60px;border-radius:18px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 16px;"><i class="fa-solid ${esc(w.icon || 'fa-star')}"></i></span><h3>${esc(w.title)}</h3><p style="color:var(--muted);font-size:.92rem;">${esc(w.desc)}</p></div>`
       )
-      .join('');
+      .join('') || '<div class="empty" style="grid-column:1/-1;">Información del consultorio por configurar.</div>';
   }
   // Contadores de Nosotros
   if ($('#aboutCounters') && Array.isArray(s.counters)) {
     $('#aboutCounters').innerHTML = s.counters
       .map(
         (ct) =>
-          `<div class="counter"><b data-count="${+ct.val || 0}">${(+ct.val || 0).toLocaleString('es-MX')}</b><span>${esc(ct.label)}</span></div>`
+          +ct.val > 0 && ct.label ? `<div class="counter"><b data-count="${+ct.val}">${(+ct.val).toLocaleString('es-MX')}</b><span>${esc(ct.label)}</span></div>` : ''
       )
       .join('');
   }
@@ -1407,12 +1503,17 @@ function applySettings() {
   ];
   document.querySelectorAll('.float-card').forEach((el, i) => {
     const c = hc[i];
-    if (!c) return;
+    if (!c || (!c.title && !c.sub)) { el.style.display = 'none'; return; }
+    el.style.display = '';
     const b = el.querySelector('b'),
       sub = b ? b.nextElementSibling : null;
-    if (b && c.title) b.textContent = c.title;
-    if (sub && c.sub) sub.textContent = c.sub;
+    if (b) b.textContent = c.title || '';
+    if (sub) sub.textContent = c.sub || '';
   });
+  const heroMedia = $('.hero-media');
+  const hasHeroCards = hc.some((card) => card && (card.title || card.sub));
+  heroMedia.style.display = s.hero.img || hasHeroCards ? '' : 'none';
+  $('.hero-grid').style.gridTemplateColumns = s.hero.img || hasHeroCards ? '' : '1fr';
   // Módulos
   $('#chatBtn').style.display = s.modules.chatbot ? '' : 'none';
   if (!s.modules.chatbot) $('#chatPanel').classList.remove('open');
@@ -1481,7 +1582,7 @@ function renderServices() {
       ${s.img ? `<img class="sv-thumb" src="${esc(s.img)}" alt="${esc(s.name)}" loading="lazy">` : ''}
       <span class="sv-ic"><i class="fa-solid ${esc(s.icon || 'fa-tooth')}"></i></span>
       <h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p>
-      <div class="sv-meta"><span class="sv-price">desde ${money(s.price)}</span><span class="sv-dur"><i class="fa-regular fa-clock"></i> ${s.duration} min</span></div>
+      <div class="sv-meta"><span class="sv-price">${Number(s.price) > 0 ? `desde ${money(s.price)}` : 'Precio por confirmar'}</span>${Number(s.duration) > 0 ? `<span class="sv-dur"><i class="fa-regular fa-clock"></i> ${s.duration} min</span>` : ''}</div>
       ${
         s.bookable === false
           ? `<a class="btn btn-ghost btn-sm btn-block" href="tel:+${esc(DB.settings.whatsapp)}"><i class="fa-solid fa-phone"></i> Consultar por teléfono</a>`
@@ -1502,7 +1603,7 @@ function renderDoctors() {
       <p style="color:var(--muted); font-size:.85rem; margin:0;"><i class="fa-regular fa-clock"></i> ${esc(d.hours)}</p></div>
     </article>`
     )
-    .join('');
+    .join('') || '<div class="empty" style="grid-column:1/-1;">El equipo del consultorio se publicará aquí.</div>';
   observeReveals();
 }
 let testiIdx = 0,
@@ -1527,7 +1628,7 @@ function renderTestimonials() {
     </div></div>`;
         })
         .join('')
-    : `<div class="testi-slide"><div class="testi-card"><i class="fa-solid fa-star" style="font-size:2rem; color:var(--border);"></i><p style="color:var(--muted); margin-top:12px;">Aún no hay testimonios publicados. ¡Sé el primero en compartir tu experiencia!</p></div></div>`;
+    : `<div class="testi-slide"><div class="testi-card"><i class="fa-solid fa-star" style="font-size:2rem; color:var(--border);"></i><p style="color:var(--muted); margin-top:12px;">Aún no hay testimonios publicados.</p></div></div>`;
   $('#testiDots').innerHTML = list
     .map((_, i) => `<button class="${i === 0 ? 'on' : ''}" data-i="${i}" aria-label="Testimonio ${i + 1}"></button>`)
     .join('');
@@ -1608,7 +1709,7 @@ function renderBlog() {
         .map(
           (b) => `
     <article class="card blog-card reveal">
-      <img src="${esc(b.img || 'https://images.unsplash.com/photo-1606265752439-1f18756aa5fc?auto=format&fit=crop&w=800&q=80')}" alt="${esc(b.title)}" loading="lazy">
+      ${b.img ? `<img src="${esc(safeUrl(b.img))}" alt="${esc(b.title)}" loading="lazy">` : ''}
       <div class="bc-body"><span class="chip">${esc(b.cat)}</span>
         <h3 style="font-size:1.05rem; margin:12px 0 8px;">${esc(b.title)}</h3>
         <p style="color:var(--muted); font-size:.88rem; flex:1;">${esc(b.body.replace(/<[^>]+>/g, '').slice(0, 110))}…</p>
@@ -1619,7 +1720,7 @@ function renderBlog() {
     </article>`
         )
         .join('')
-    : `<div class="empty" style="grid-column:1/-1;"><i class="fa-solid fa-blog"></i>No hay artículos en esta categoría aún.</div>`;
+    : `<div class="empty" style="grid-column:1/-1;"><i class="fa-solid fa-blog"></i>Aún no hay publicaciones en el blog.</div>`;
   observeReveals();
 }
 function setBlogCat(cat) {
@@ -1630,9 +1731,8 @@ function openBlog(id) {
   const b = DB.blog.find((x) => x.id === id);
   if (!b) return;
   $('#blogModalTitle').textContent = b.title;
-  $('#blogModalImg').src = safeUrl(
-    b.img || 'https://images.unsplash.com/photo-1606265752439-1f18756aa5fc?auto=format&fit=crop&w=800&q=80'
-  );
+  if (b.img) $('#blogModalImg').src = safeUrl(b.img);
+  else $('#blogModalImg').removeAttribute('src');
   $('#blogModalImg').alt = b.title;
   $('#blogModalBody').innerHTML = esc(b.body);
   openModal('blogModal');
@@ -1644,7 +1744,7 @@ function renderFaqs() {
     <div class="faq-item"><button class="faq-q" aria-expanded="false">${esc(f.q)} <i class="fa-solid fa-chevron-down"></i></button>
     <div class="faq-a"><div>${esc(f.a)}</div></div></div>`
     )
-    .join('');
+    .join('') || '<div class="empty">Próximamente se publicarán respuestas a preguntas frecuentes.</div>';
   $$('#faqList .faq-q').forEach((btn) =>
     btn.addEventListener('click', () => {
       const item = btn.parentElement,
@@ -1681,6 +1781,7 @@ function selectBA(idx) {
 }
 function renderGallery() {
   const list = DB.beforeAfter || [];
+  if ($('#baWrap')) $('#baWrap').style.display = list.length ? '' : 'none';
   if ($('#baCases')) {
     $('#baCases').innerHTML =
       list.length > 1
@@ -1701,7 +1802,7 @@ function renderGallery() {
       (g, i) =>
         `<img src="${esc(g)}" alt="Galería Colmenares Dental Studio ${i + 1}" loading="lazy" onclick="openGalleryByIdx(${i})">`
     )
-    .join('');
+    .join('') || '<div class="empty" style="grid-column:1/-1;">Aún no hay imágenes en la galería.</div>';
 }
 function openLightbox(src, cap) {
   $('#lbImg').src = src;
@@ -1755,7 +1856,7 @@ observeReveals();
 
 /* ---------- Cotizador ---------- */
 function renderCotizador() {
-  $('#cotService').innerHTML = DB.services
+  $('#cotService').innerHTML = DB.services.filter((service) => Number(service.price) > 0)
     .map((s) => `<option value="${s.id}">${esc(s.name)} — ${money(s.price)}</option>`)
     .join('');
   calcCot();
@@ -1831,11 +1932,10 @@ function chatReply(q) {
   if (/horario|abierto|atienden|cuando/.test(t))
     return `Nuestro horario es:<br>${esc(s.hoursText).replace(/\n/g, '<br>')}` + bookCta;
   if (/precio|costo|cuesta|vale/.test(t)) {
-    const clean = DB.services[0];
-    return (
-      `Puedes calcular tu tratamiento en el <b>cotizador en línea</b>. Por ejemplo, ${esc(clean?.name || 'limpieza dental')} desde <b>${money(clean?.price || 600)}</b>.` +
-      bookCta
-    );
+    const clean = DB.services.find((service) => Number(service.price) > 0);
+    return clean
+      ? `El precio de ${esc(clean.name)} comienza en <b>${money(clean.price)}</b>.` + bookCta
+      : 'Los precios están por configurarse. Contacta al consultorio para consultar tarifas.';
   }
   if (/donde|ubicacion|direccion|llegar|mapa/.test(t))
     return `Estamos en <b>${esc(s.address)}</b>. Puedes ver el mapa interactivo en la sección de Contacto.`;
@@ -1925,6 +2025,43 @@ function fieldValid(input, ok) {
 const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 const phoneOk = (v) => (v || '').replace(/\D/g, '').length === 10;
 
+$('#initialAdminPass')?.addEventListener('input', (e) =>
+  pwMeter($('#initialAdminPwBar'), $('#initialAdminPwHint'), e.target.value)
+);
+$('#initialAdminForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const error = $('#initialAdminError');
+  error.hidden = true;
+  const name = $('#initialAdminName').value.trim();
+  const email = $('#initialAdminEmail').value.trim().toLowerCase();
+  const password = $('#initialAdminPass').value;
+  const showError = (message) => { error.textContent = message; error.hidden = false; };
+  if (DB.users.some((user) => user.role === 'admin')) {
+    showError('Ya existe una cuenta administradora. Recarga la página para iniciar sesión.');
+    return;
+  }
+  if (name.length < 3 || !emailOk(email) || password.length < 8 || pwStrength(password) < 3) {
+    showError('Revisa el nombre, el correo y la fortaleza de la contraseña.');
+    return;
+  }
+  if (!passwordCryptoAvailable()) {
+    showError('La configuración segura requiere HTTPS o localhost.');
+    return;
+  }
+  if (DB.users.some((user) => user.email.toLowerCase() === email)) {
+    showError('Ya existe una cuenta con ese correo.');
+    return;
+  }
+  try {
+    const admin = mkUser({ name, email, role: 'admin', pass: '' });
+    await setUserPassword(admin, password);
+    DB.users.push(admin);
+    saveDB();
+    completeLogin(admin);
+  } catch (error) {
+    showError('No se pudo crear el administrador. Verifica que el sitio use HTTPS o localhost.');
+  }
+});
 $('#btnLogin').addEventListener('click', () => openModal('loginModal'));
 $('#btnLoginM').addEventListener('click', () => {
   $('#mobileMenu').classList.remove('open');
@@ -2319,7 +2456,9 @@ function showView(v) {
     log('Bloqueado acceso directo a vista protegida');
     v = 'public';
   }
-  const maint = DB.settings.maintenance && (!currentUser || currentUser.role !== 'admin');
+  const maint = v !== 'setup' && DB.settings.maintenance && (!currentUser || currentUser.role !== 'admin');
+  $('#setupView').style.display = v === 'setup' ? '' : 'none';
+  document.body.classList.toggle('first-run', v === 'setup');
   $('#maintenanceView').style.display = maint ? 'block' : 'none';
   $('#publicView').style.display = v === 'public' && !maint ? '' : 'none';
   $('#patientView').style.display = v === 'patient' && !maint ? '' : 'none';
@@ -2327,6 +2466,7 @@ function showView(v) {
   $('#modView').style.display = v === 'mod' && !maint ? '' : 'none';
   $('#adminView').style.display = v === 'admin' && !maint ? '' : 'none';
   $('#footer').style.display = v === 'public' && !maint ? '' : 'none';
+  $('#navbar').style.display = v === 'setup' ? 'none' : '';
   document.body.classList.toggle('panel-active', !maint && (v === 'admin' || v === 'mod'));
   // Evita IDs duplicados entre paneles al alternar entre moderación y administración
   if (v === 'mod' && currentUser?.role === 'admin') $('#adminContent').innerHTML = '';
@@ -2598,8 +2738,8 @@ function startCrop(kind, dataUrl) {
       : 'Arrastra y haz zoom para encuadrar tu portada panorámica (16:9).';
   const list =
     kind === 'avatar'
-      ? DB.settings.profile.presetAvatars || DEFAULT_AVATARS
-      : DB.settings.profile.presetCovers || DEFAULT_COVERS;
+      ? DB.settings.profile.presetAvatars || (DEMO_MODE ? DEFAULT_AVATARS : [])
+      : DB.settings.profile.presetCovers || (DEMO_MODE ? DEFAULT_COVERS : []);
   const w = kind === 'avatar' ? '56px' : '92px';
   const br = kind === 'avatar' ? '50%' : '10px';
   $('#cropPresets').innerHTML = list.length
@@ -2622,8 +2762,8 @@ document.addEventListener('click', (e) => {
   if (preset)
     applyPreset(
       (crop.kind === 'avatar'
-        ? DB.settings.profile.presetAvatars || DEFAULT_AVATARS
-        : DB.settings.profile.presetCovers || DEFAULT_COVERS)[+preset.dataset.presetIdx]
+        ? DB.settings.profile.presetAvatars || (DEMO_MODE ? DEFAULT_AVATARS : [])
+        : DB.settings.profile.presetCovers || (DEMO_MODE ? DEFAULT_COVERS : []))[+preset.dataset.presetIdx]
     );
 });
 $('#btnCropUpload').addEventListener('click', () => pickFile(crop.kind || 'avatar'));
@@ -2755,7 +2895,8 @@ function renderPatient() {
   const u = currentUser;
   if (!u || u.role !== 'paciente') return;
   const pf = DB.settings.profile || {};
-  $('#pCover').src = u.cover || (pf.presetCovers && pf.presetCovers[0]) || DEFAULT_COVERS[0];
+  const cover = u.cover || (pf.presetCovers && pf.presetCovers[0]) || (DEMO_MODE ? DEFAULT_COVERS[0] : '');
+  if (cover) $('#pCover').src = safeUrl(cover); else $('#pCover').removeAttribute('src');
   $('#pAvatar').src = avatarFor(u);
   $('#composerAvatar').src = avatarFor(u);
   $('#pName').textContent = u.name;
@@ -3787,7 +3928,7 @@ function renderMyReviews(u) {
     <div style="display:flex; gap:7px; margin-top:10px;"><button class="btn btn-ghost btn-sm" onclick="editReview('${r.id}')"><i class="fa-solid fa-pen"></i> Editar</button><button class="btn btn-sm" style="background:#fde2e2; color:#b91c1c;" onclick="deleteReview('${r.id}')"><i class="fa-solid fa-trash"></i> Eliminar</button></div></div>`
         )
         .join('')
-    : `<div class="empty"><i class="fa-solid fa-star"></i><b>Aún no has dejado reseñas</b><br>Comparte tu experiencia para ayudar a otros pacientes.</div>`;
+    : `<div class="empty"><i class="fa-solid fa-star"></i><b>Aún no hay reseñas</b><br>Cuando compartas tu experiencia, aparecerá aquí.</div>`;
 }
 function editReview(id) {
   const r = DB.reviews.find((x) => x.id === id);
@@ -3982,8 +4123,9 @@ function openPublicProfile(userId) {
     return;
   }
   const pr = u.privacy || {};
-  $('#vCover').src = safeUrl(u.cover, DEFAULT_COVERS[0]);
-  $('#vAvatar').src = safeUrl(avatarFor(u), DEFAULT_COVERS[0]);
+  const cover = safeUrl(u.cover, DEMO_MODE ? DEFAULT_COVERS[0] : '');
+  if (cover) $('#vCover').src = cover; else $('#vCover').removeAttribute('src');
+  $('#vAvatar').src = safeUrl(avatarFor(u), DEMO_MODE ? DEFAULT_COVERS[0] : '');
   $('#vName').textContent = u.name;
   $('#vHandle').textContent = handleOf(u);
   $('#vBio').textContent = pr.bio === 'publica' ? u.bio || u.profile.bio || '' : '';
@@ -5567,7 +5709,7 @@ function renderAdmin(section) {
       <div class="mini-card"><h4><i class="fa-solid fa-file-import"></i> Importar / Restaurar</h4>
         <button class="btn btn-ghost btn-block" style="margin-bottom:10px;" onclick="$('#importInput').click()"><i class="fa-solid fa-upload"></i> Importar respaldo JSON</button>
         <button class="btn btn-block" style="background:#fde2e2; color:#b91c1c;" onclick="factoryReset()"><i class="fa-solid fa-triangle-exclamation"></i> Restaurar valores de fábrica</button>
-        <p style="font-size:.82rem; color:var(--muted); margin-top:12px;">La restauración de fábrica borra todos los datos guardados en <code>localStorage</code> y vuelve a los valores de demostración.</p>
+        <p style="font-size:.82rem; color:var(--muted); margin-top:12px;">La restauración de fábrica borra todos los datos guardados en <code>localStorage</code> y vuelve a los valores iniciales.</p>
       </div></div>`;
   } else if (section === 'settings') {
     renderSettings(c);
@@ -5864,6 +6006,7 @@ function renderCustom(c) {
   </fieldset>
   <fieldset class="cfg"><legend>Banner superior y textos legales</legend>
     <div class="switch-row"><span>Banner activo</span><label class="switch"><input type="checkbox" id="bn_active" ${s.banner.active ? 'checked' : ''}><span class="sl"></span></label></div>
+    <div class="switch-row"><span>Textos legales revisados</span><label class="switch"><input type="checkbox" id="lg_reviewed" ${s.legal.reviewed ? 'checked' : ''}><span class="sl"></span></label></div>
     <div class="form-row" style="margin-top:10px;">
       <div class="field"><label>Texto del banner</label><input class="input" id="bn_text" value="${esc(s.banner.text)}"></div>
       <div class="field"><label>Color del banner</label><input type="color" id="bn_color" value="${esc(s.banner.color || '#0F8B8D')}" style="width:100%; height:44px; border:1px solid var(--border); border-radius:10px;"></div>
@@ -6033,6 +6176,7 @@ function saveCustomBanner() {
   s.banner.end = $('#bn_end').value;
   s.legal.privacy = $('#lg_privacy').value;
   s.legal.terms = $('#lg_terms').value;
+  s.legal.reviewed = $('#lg_reviewed').checked;
   saveDB();
   applySettings();
   toast('Banner y textos legales actualizados.', 'success');
@@ -6820,7 +6964,7 @@ $('#importInput').addEventListener('change', (e) => {
 function factoryReset() {
   confirmAction(
     'Restaurar fábrica',
-    'Se borrarán TODOS los datos y se restaurarán los valores de demostración.',
+    DEMO_MODE ? 'Se borrarán TODOS los datos y se restaurarán los valores de demostración.' : 'Se borrarán TODOS los datos y el sitio volverá a la configuración inicial.',
     () => {
       localStorage.removeItem(DB_KEY);
       localStorage.removeItem('cds_session');
@@ -6951,7 +7095,11 @@ renderCotizador();
 updateNav();
 renderNotifs();
 checkReminders();
-if (currentUser) {
+if (!DB.users.some((user) => user.role === 'admin')) {
+  clearSession();
+  currentUser = null;
+  showView('setup');
+} else if (currentUser) {
   if (currentUser.role === 'paciente') {
     showView('patient');
     renderPatient();

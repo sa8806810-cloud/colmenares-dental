@@ -297,3 +297,14 @@ footer{background:linear-gradient(180deg,var(--bg-soft),var(--surface)); border-
   .nav-actions{gap:4px;}
   .nav-inner .hamburger{width:38px;height:38px;}
 }
+.setup-screen{min-height:100vh;display:grid;place-items:center;padding:32px 16px;background:var(--bg);color:var(--text);}
+.setup-card{width:min(100%,520px);padding:clamp(24px,5vw,40px);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);}
+.setup-card h1{margin:0 0 8px;}
+.setup-card>p{color:var(--muted);margin:0 0 24px;}
+.setup-card .field{margin-bottom:16px;}
+.setup-card .pw-meter{height:5px;margin-top:8px;border-radius:8px;background:var(--border);overflow:hidden;}
+.setup-card .pw-meter>div{height:100%;width:0;transition:width .2s ease;}
+.setup-error{margin:12px 0;color:#b42318;}
+body.first-run #cookieBanner,body.first-run #waFloat,body.first-run #topFloat,body.first-run #chatBtn,body.first-run #a11yToggle,body.first-run #a11yBar,body.first-run #triageBanner{display:none!important;}
+.legal-review-notice{margin:14px auto 0;padding:12px 16px;max-width:var(--container);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--text);font-size:.9rem;}
+.legal-review-notice[hidden],#heroReviewMetric[hidden]{display:none!important;}

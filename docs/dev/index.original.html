@@ -1085,7 +1085,7 @@ body.no-shadows .card, body.no-shadows .mini-card, body.no-shadows .stat-card, b
         <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
       </form>
       <p style="text-align:center; font-size:.88rem; margin-top:16px;">¿No tienes cuenta? <a href="#" id="linkToRegister">Regístrate gratis</a></p>
-      <div class="demo-note"><b>Cuentas de demostración:</b><br>Administrador: <code>admin@colmenares.com</code> / <code>Admin123!</code><br>Moderador: <code>moderador@colmenares.com</code> / <code>Mod123!</code><br>Paciente: <code>paciente@demo.com</code> / <code>Demo123!</code></div>
+      <div class="demo-note"><b>Cuentas de demostración:</b><br>Administrador: <code>admin@example.invalid</code> / <code>REDACTED</code><br>Moderador: <code>moderador@example.invalid</code> / <code>REDACTED</code><br>Paciente: <code>paciente@example.invalid</code> / <code>REDACTED</code></div>
     </div>
   </div>
 </div>
@@ -1364,9 +1364,9 @@ body.no-shadows .card, body.no-shadows .mini-card, body.no-shadows .stat-card, b
 /* =====================================================================
    COLMENARES DENTAL STUDIO — Aplicación completa (simulación local)
    Datos en localStorage. Cuentas demo:
-   Admin: admin@colmenares.com / Admin123!
-   Moderador: moderador@colmenares.com / Mod123!
-   Paciente: paciente@demo.com / Demo123!
+   Admin: admin@example.invalid / REDACTED
+   Moderador: moderador@example.invalid / REDACTED
+   Paciente: paciente@example.invalid / REDACTED
    ===================================================================== */
 'use strict';
 /* ---------- Utilidades ---------- */
@@ -1427,15 +1427,15 @@ function mkUser(o) {
   }, o);
 }
 function seedDB() {
-  const admin = mkUser({ id: 'u_admin', name: 'Dra. Mariana Colmenares', email: 'admin@colmenares.com', pass: 'Admin123!', role: 'admin', phone: '3531120025', birth: '1988-05-14', avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=200&q=80', referralCode: 'ADMIN1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Directora clínica', bio: 'Directora de Colmenares Dental Studio.' } });
-  const mod = mkUser({ id: 'u_mod', name: 'Carlos Mendoza', email: 'moderador@colmenares.com', pass: 'Mod123!', role: 'moderador', phone: '3531120025', birth: '1992-03-02', avatar: 'https://i.pravatar.cc/150?img=12', referralCode: 'MODERA1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Coordinador de pacientes' } });
-  const pac = mkUser({ id: 'u_pac', name: 'Ana María Torres', email: 'paciente@demo.com', pass: 'Demo123!', role: 'paciente', phone: '3535550147', birth: '1995-07-21', avatar: 'https://i.pravatar.cc/150?img=47', referralCode: 'ANA2024', createdAt: Date.now() - 400 * 864e5,
+  const admin = mkUser({ id: 'u_admin', name: 'Dra. Mariana Colmenares', email: 'admin@example.invalid', pass: 'REDACTED', role: 'admin', phone: '3531120025', birth: '1988-05-14', avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=200&q=80', referralCode: 'ADMIN1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Directora clínica', bio: 'Directora de Colmenares Dental Studio.' } });
+  const mod = mkUser({ id: 'u_mod', name: 'Carlos Mendoza', email: 'moderador@example.invalid', pass: 'REDACTED', role: 'moderador', phone: '3531120025', birth: '1992-03-02', avatar: 'https://i.pravatar.cc/150?img=12', referralCode: 'MODERA1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Coordinador de pacientes' } });
+  const pac = mkUser({ id: 'u_pac', name: 'Ana María Torres', email: 'paciente@example.invalid', pass: 'REDACTED', role: 'paciente', phone: '3535550147', birth: '1995-07-21', avatar: 'https://i.pravatar.cc/150?img=47', referralCode: 'ANA2024', createdAt: Date.now() - 400 * 864e5,
     profile: { ...mkProfile(), lastName: 'Torres Vega', nickname: 'Anita', gender: 'Femenino', city: 'Pajacuarán', colony: 'Centro', job: 'Maestra', bio: '¡Hola! Cuidando mi sonrisa en Colmenares Dental Studio. 😁', interests: 'Lectura, cocina, senderismo' },
     medical: { ...mkMedical(), allergies: 'Penicilina', reason: 'Limpieza de rutina' },
     emergency: { name: 'Luis Torres', relation: 'Padre', phone: '3535550199' },
     coupons: [{ code: 'BIENVENIDA10', pct: 10, expires: dISO(60), used: false }] });
-  const pac2 = mkUser({ id: 'u_pac2', name: 'Roberto Salinas', email: 'roberto@mail.com', pass: 'Demo123!', role: 'paciente', phone: '3535550111', birth: '1980-01-30', avatar: 'https://i.pravatar.cc/150?img=13', referralCode: 'ROBERTO1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Comerciante', bio: 'Paciente frecuente del consultorio.' } });
-  const pac3 = mkUser({ id: 'u_pac3', name: 'Fernanda López', email: 'fer@mail.com', pass: 'Demo123!', role: 'paciente', phone: '3535550122', birth: '2001-11-05', avatar: 'https://i.pravatar.cc/150?img=44', referralCode: 'FER2024', profile: { ...mkProfile(), city: '2 de Abril', job: 'Estudiante', bio: 'En tratamiento de ortodoncia.' } });
+  const pac2 = mkUser({ id: 'u_pac2', name: 'Roberto Salinas', email: 'roberto@example.invalid', pass: 'REDACTED', role: 'paciente', phone: '3535550111', birth: '1980-01-30', avatar: 'https://i.pravatar.cc/150?img=13', referralCode: 'ROBERTO1', profile: { ...mkProfile(), city: 'Pajacuarán', job: 'Comerciante', bio: 'Paciente frecuente del consultorio.' } });
+  const pac3 = mkUser({ id: 'u_pac3', name: 'Fernanda López', email: 'fer@example.invalid', pass: 'REDACTED', role: 'paciente', phone: '3535550122', birth: '2001-11-05', avatar: 'https://i.pravatar.cc/150?img=44', referralCode: 'FER2024', profile: { ...mkProfile(), city: '2 de Abril', job: 'Estudiante', bio: 'En tratamiento de ortodoncia.' } });
   const services = [
     { id: 's1', name: 'Limpieza dental', desc: 'Profilaxis completa con ultrasonido, pulido y aplicación de flúor para prevenir caries y sarro.', icon: 'fa-sparkles', price: 600, duration: 45, postCare: 'Evita alimentos muy fríos o calientes durante 24 h. Cepilla suavemente y usa enjuague sin alcohol.' },
     { id: 's2', name: 'Blanqueamiento', desc: 'Blanqueamiento dental profesional que aclara hasta 8 tonos en una sola sesión, sin dañar el esmalte.', icon: 'fa-sun', price: 2500, duration: 60, postCare: 'Evita café, vino tinto y tabaco por 48 h. Puede haber sensibilidad temporal.' },
@@ -1463,10 +1463,10 @@ function seedDB() {
     { id: 'p2', userId: 'u_pac', name: 'Ana María Torres', avatar: 'https://i.pravatar.cc/150?img=47', text: 'Hoy fue mi limpieza y quedé encantada 😁 Gracias a todo el equipo de Colmenares por el trato tan amable.', img: '', privacy: 'publica', status: 'aprobada', likes: ['u_pac2'], ts: Date.now() - 1 * 864e5, clinic: false }
   ];
   const appointments = [
-    { id: 'a1', userId: 'u_pac', name: 'Ana María Torres', phone: '3535550147', email: 'paciente@demo.com', serviceId: 's1', service: 'Limpieza dental', doctorId: 'd1', doctor: 'Dra. Mariana Colmenares', date: dISO(1), time: '10:00', status: 'confirmada', notes: 'Limpieza de rutina', coupon: '', createdAt: Date.now() - 3 * 864e5 },
-    { id: 'a2', userId: 'u_pac', name: 'Ana María Torres', phone: '3535550147', email: 'paciente@demo.com', serviceId: 's2', service: 'Blanqueamiento', doctorId: 'd1', doctor: 'Dra. Mariana Colmenares', date: dISO(-6), time: '11:00', status: 'completada', notes: '', coupon: 'SONRISA10', createdAt: Date.now() - 10 * 864e5 },
-    { id: 'a3', userId: 'u_pac2', name: 'Roberto Salinas', phone: '3535550111', email: 'roberto@mail.com', serviceId: 's5', service: 'Endodoncia', doctorId: 'd1', doctor: 'Dra. Mariana Colmenares', date: dISO(0), time: '12:00', status: 'pendiente', notes: 'Dolor en muela 36', coupon: '', createdAt: Date.now() - 1 * 864e5 },
-    { id: 'a4', userId: 'u_pac3', name: 'Fernanda López', phone: '3535550122', email: 'fer@mail.com', serviceId: 's3', service: 'Ortodoncia', doctorId: 'd2', doctor: 'Dr. Jorge Ramírez', date: dISO(2), time: '16:00', status: 'confirmada', notes: 'Ajuste mensual', coupon: '', createdAt: Date.now() - 2 * 864e5 }
+    { id: 'a1', userId: 'u_pac', name: 'Ana María Torres', phone: '3535550147', email: 'paciente@example.invalid', serviceId: 's1', service: 'Limpieza dental', doctorId: 'd1', doctor: 'Dra. Mariana Colmenares', date: dISO(1), time: '10:00', status: 'confirmada', notes: 'Limpieza de rutina', coupon: '', createdAt: Date.now() - 3 * 864e5 },
+    { id: 'a2', userId: 'u_pac', name: 'Ana María Torres', phone: '3535550147', email: 'paciente@example.invalid', serviceId: 's2', service: 'Blanqueamiento', doctorId: 'd1', doctor: 'Dra. Mariana Colmenares', date: dISO(-6), time: '11:00', status: 'completada', notes: '', coupon: 'SONRISA10', createdAt: Date.now() - 10 * 864e5 },
+    { id: 'a3', userId: 'u_pac2', name: 'Roberto Salinas', phone: '3535550111', email: 'roberto@example.invalid', serviceId: 's5', service: 'Endodoncia', doctorId: 'd1', doctor: 'Dra. Mariana Colmenares', date: dISO(0), time: '12:00', status: 'pendiente', notes: 'Dolor en muela 36', coupon: '', createdAt: Date.now() - 1 * 864e5 },
+    { id: 'a4', userId: 'u_pac3', name: 'Fernanda López', phone: '3535550122', email: 'fer@example.invalid', serviceId: 's3', service: 'Ortodoncia', doctorId: 'd2', doctor: 'Dr. Jorge Ramírez', date: dISO(2), time: '16:00', status: 'confirmada', notes: 'Ajuste mensual', coupon: '', createdAt: Date.now() - 2 * 864e5 }
   ];
   const blog = [
     { id: 'b1', title: 'Cómo cepillarte correctamente (y los errores que debes evitar)', cat: 'Higiene', img: 'https://images.unsplash.com/photo-1606265752439-1f18756aa5fc?auto=format&fit=crop&w=800&q=80', date: dISO(-3), scheduled: dISO(-3), body: '<p>Cepillarse parece sencillo, pero la técnica marca la diferencia. Usa un cepillo de cerdas suaves, inclínalo 45° hacia la encía y haz movimientos circulares cortos durante 2 minutos.</p><p><b>Errores comunes:</b> cepillar con demasiada fuerza, usar pasta en exceso, no limpiar la lengua y olvidar el hilo dental. Cambia tu cepillo cada 3 meses o cuando las cerdas se vean dobladas.</p><p>Recuerda: la constancia de 2 veces al día es más importante que la perfección ocasional.</p>' },

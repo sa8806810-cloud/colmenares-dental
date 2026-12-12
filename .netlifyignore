@@ -1,0 +1,7 @@
+﻿docs/dev/
+index.original.html
+PRUEBAS.md
+tools/
+audit-*
+.tmp-*
+docs/AUDITORIA-*.md

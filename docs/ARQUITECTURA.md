@@ -6,6 +6,5 @@ El proyecto conserva HTML, CSS y JavaScript puros.
 - `css/`: estilos divididos por responsabilidad.
 - `js/app.js`: aplicación consolidada para conservar el orden original de inicialización.
 - `manifest.json` y `sw.js`: PWA real.
-- `index.original.html`: respaldo intocable de la versión original.
 
-Los datos se almacenan en `localStorage`; `cds_db_v1` contiene el esquema de datos y `cds_schema_version` registra la versión. Las cuentas demo se convierten a PBKDF2 al iniciar.
+Los datos locales se almacenan en `localStorage`. La instalación inicial guía la creación de la cuenta administradora.

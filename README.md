@@ -29,7 +29,9 @@ npm run format
 npm test
 ```
 
-## Cuentas demo
+## Modo demo
+
+El proyecto se entrega con `DEMO_MODE = false` en `js/config.js`. Para habilitar datos de prueba, cambia el valor a `true`; borra los datos locales del navegador para que se creen las cuentas demo.
 
 - Administrador: `admin@colmenares.com` / `Admin123!`
 - Moderador: `moderador@colmenares.com` / `Mod123!`
