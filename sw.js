@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'colmenares-dental-v14';
+const CACHE_NAME = 'colmenares-dental-v15';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -34,19 +34,25 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // No interceptar peticiones externas.
+  const isStatic = /^\/(css|js|assets)\//.test(url.pathname) || /\.(css|js|svg|png|jpe?g|webp|ico|json)$/i.test(url.pathname);
+  const isNavigation = req.mode === 'navigate';
+  if (!isStatic && !isNavigation) return; // No cachear endpoints dinámicos (API, datos).
   event.respondWith(
-    caches.match(event.request).then(cached => {
+    caches.match(req).then(cached => {
       if (cached) return cached;
-      return fetch(event.request).then(response => {
-        if (response.ok && event.request.url.startsWith(self.location.origin)) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      }).catch(() => event.request.mode === 'navigate'
-        ? caches.match('./index.html')
-        : Response.error());
+      return fetch(req)
+        .then(response => {
+          if (response.ok && isStatic) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+          }
+          return response;
+        })
+        .catch(() => (isNavigation ? caches.match('./index.html') : Response.error()));
     })
   );
 });

@@ -64,9 +64,14 @@ function toast(msg, type = 'info', icon) {
     error: 'fa-circle-exclamation',
     warn: 'fa-triangle-exclamation',
   };
+  const safeIcon = /^fa-[a-z0-9-]+$/i.test(String(icon || '')) ? icon : icons[type] || icons.info;
   const el = document.createElement('div');
-  el.className = 'toast ' + type;
-  el.innerHTML = `<i class="fa-solid ${icon || icons[type]}"></i><div>${msg}</div>`;
+  el.className = 'toast ' + (['info', 'success', 'error', 'warn'].includes(type) ? type : 'info');
+  const ic = document.createElement('i');
+  ic.className = 'fa-solid ' + safeIcon;
+  const body = document.createElement('div');
+  body.textContent = String(msg ?? '');
+  el.append(ic, body);
   $('#toastWrap').appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
@@ -708,7 +713,7 @@ function seedDB() {
       faq: true,
       contacto: true,
     },
-    security: { maxAttempts: 5, lockMinutes: 5, inactivity: 30, twoFactor: true },
+    security: { maxAttempts: 5, lockMinutes: 5, inactivity: 30, sessionHours: 12, twoFactor: true },
     registrationOpen: true,
     maintenance: false,
     moderationRequired: true,
@@ -898,7 +903,7 @@ function seedProductionDB() {
       sectionsOrder: ['servicios', 'porque', 'nosotros', 'galeria', 'testimonios', 'promos', 'blog', 'faq', 'contacto'],
       counters: Array.from({ length: 4 }, () => ({ val: 0, label: '' })),
       whyItems: Array.from({ length: 4 }, () => ({ icon: 'fa-star', title: '', desc: '' })),
-      security: { maxAttempts: 5, lockMinutes: 5, inactivity: 30, twoFactor: true },
+      security: { maxAttempts: 5, lockMinutes: 5, inactivity: 30, sessionHours: 12, twoFactor: false },
       registrationOpen: true, maintenance: false, moderationRequired: true, customCss: '', radius: 16, shadows: true,
       animations: true, container: 1200, darkDefault: false,
       seo: { title: 'Consultorio dental', desc: '', keywords: '', og: '' },
@@ -922,14 +927,22 @@ function backupCorruptStorage(raw) {
   } catch (e) {}
 }
 function validateDatabaseShape(value) {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    Array.isArray(value.users) &&
-    Array.isArray(value.appointments) &&
-    value.settings &&
-    typeof value.settings === 'object'
-  );
+  if (!value || typeof value !== 'object') return false;
+  if (!Array.isArray(value.users) || !Array.isArray(value.appointments)) return false;
+  if (!value.settings || typeof value.settings !== 'object' || Array.isArray(value.settings)) return false;
+  const allowedRoles = new Set(['paciente', 'moderador', 'admin']);
+  if (
+    !value.users.every(
+      (u) =>
+        u &&
+        typeof u === 'object' &&
+        typeof u.id === 'string' &&
+        typeof u.email === 'string' &&
+        allowedRoles.has(u.role)
+    )
+  )
+    return false;
+  return true;
 }
 function migrateDatabase(value) {
   const fromVersion = Number(value.schemaVersion || 1);
@@ -1100,6 +1113,8 @@ function ensureDBDefaults() {
   if (s.legal.reviewed === undefined) s.legal.reviewed = false;
   if (!Array.isArray(s.heroCards)) s.heroCards = DEMO_MODE ? undefined : Array.from({ length: 3 }, () => ({ title: '', sub: '' }));
   if (!s.maxPerHour || s.maxPerHour < 1) s.maxPerHour = 1;
+  if (!s.security) s.security = { maxAttempts: 5, lockMinutes: 5, inactivity: 30, sessionHours: 12, twoFactor: false };
+  if (!s.security.sessionHours) s.security.sessionHours = 12;
   // Horarios estructurados por doctor (fallback automático si faltan)
   (DB.doctors || []).forEach((d) => {
     if (!d.schedule) {
@@ -1135,6 +1150,10 @@ function safeUrl(value, fallback = '') {
   if (/^\/(?!\/)/.test(candidate) || /^\.?\//.test(candidate) || /^[#?]/.test(candidate)) return candidate;
   return fallback;
 }
+const safeClass = (value, fallback = '') => {
+  const v = String(value || '').trim();
+  return /^fa-[a-z0-9-]+$/i.test(v) ? v : fallback;
+};
 function saveDB() {
   try {
     DB.schemaVersion = SCHEMA_VERSION;
@@ -1147,6 +1166,12 @@ function saveDB() {
 function randomHex(bytes = 16) {
   const values = crypto.getRandomValues(new Uint8Array(bytes));
   return Array.from(values, (value) => value.toString(16).padStart(2, '0')).join('');
+}
+function randomCode(length = 6) {
+  const values = crypto.getRandomValues(new Uint32Array(length));
+  let out = '';
+  for (let i = 0; i < length; i++) out += String(values[i] % 10);
+  return out;
 }
 function passwordCryptoAvailable() {
   return !!globalThis.crypto?.subtle;
@@ -1300,7 +1325,7 @@ if (currentUser && currentUser.suspended && currentUser.suspendedUntil && curren
   currentUser.suspendedUntil = 0;
   saveDB();
 }
-if (session && (!currentUser || currentUser.suspended)) {
+if (session && (!currentUser || currentUser.suspended || (session.expiresAt && Date.now() > session.expiresAt))) {
   session = null;
   localStorage.removeItem('cds_session');
   sessionStorage.removeItem('cds_session');
@@ -1310,7 +1335,9 @@ function setSession(u, remember = true) {
   sessionStore = remember ? localStorage : sessionStorage;
   localStorage.removeItem('cds_session');
   sessionStorage.removeItem('cds_session');
-  session = { userId: u.id, ts: Date.now(), lastActive: Date.now(), remember };
+  const now = Date.now();
+  const maxAge = (DB.settings.security.sessionHours || 12) * 60 * 60 * 1000;
+  session = { userId: u.id, ts: now, lastActive: now, remember, expiresAt: now + maxAge };
   sessionStore.setItem('cds_session', JSON.stringify(session));
 }
 function clearSession() {
@@ -1336,11 +1363,22 @@ let _lastTouch = 0;
 setInterval(() => {
   if (!session) return;
   const mins = DB.settings.security.inactivity || 30;
-  if (Date.now() - session.lastActive > mins * 60000) {
+  const expiredByInactivity = Date.now() - session.lastActive > mins * 60000;
+  const expiredByAge = session.expiresAt && Date.now() > session.expiresAt;
+  if (expiredByInactivity || expiredByAge) {
     logout(true);
-    toast('Tu sesión expiró por inactividad.', 'warn');
+    toast('Tu sesión expiró. Vuelve a iniciar sesión.', 'warn');
   }
 }, 30000);
+// Si la sesión se elimina en otra pestaña (cierre de sesión / expiración), sincronizar esta pestaña.
+window.addEventListener('storage', (e) => {
+  if (e.key === 'cds_session' && !e.newValue && session) {
+    session = null;
+    currentUser = null;
+    updateNav();
+    showView('public');
+  }
+});
 
 /* ---------- Aplicar ajustes visuales ---------- */
 function syncThemeColors() {
@@ -1684,7 +1722,7 @@ function renderPromos() {
 }
 function copyCode(c) {
   navigator.clipboard?.writeText(c);
-  toast(`Código <b>${esc(c)}</b> copiado.`, 'success');
+  toast(`Código ${c} copiado.`, 'success');
 }
 /* Delegación de acciones de promoción, cupón y categorías (datos escapados en data-*). */
 document.addEventListener('click', (e) => {
@@ -1886,7 +1924,7 @@ function calcCot() {
   const code = ($('#cotCoupon').value || '').trim().toUpperCase();
   const c = findValidCoupon(code);
   let total = s.price * qty,
-    note = `${money(s.price)} × ${qty} (${s.name})`;
+    note = `${money(s.price)} — ${qty} (${s.name})`;
   if (code && !c) note += ' · ⚠️ cupón no válido, vencido o agotado';
   if (c) {
     total = applyDiscount(total, qty, c);
@@ -1929,7 +1967,12 @@ $('#btnTriageResult').addEventListener('click', () => {
 function chatAdd(text, me) {
   const d = document.createElement('div');
   d.className = 'chat-msg ' + (me ? 'me' : 'bot');
-  d.innerHTML = text;
+  if (me) {
+    d.textContent = String(text ?? '');
+  } else {
+    // Las respuestas del bot se construyen con HTML controlado y datos escapados.
+    d.innerHTML = String(text ?? '');
+  }
   $('#chatBody').appendChild(d);
   $('#chatBody').scrollTop = $('#chatBody').scrollHeight;
 }
@@ -1982,7 +2025,7 @@ function renderChatQuick() {
     .join('');
 }
 function chatAsk(q) {
-  chatAdd(esc(q), true);
+  chatAdd(q, true);
   setTimeout(() => chatAdd(chatReply(q)), 450);
 }
 $('#chatBtn').addEventListener('click', () => {
@@ -2164,9 +2207,18 @@ $('#loginForm').addEventListener('submit', async (e) => {
   saveDB();
   closeModal('loginModal');
   if (u.role === 'admin' && DB.settings.security.twoFactor) {
-    pending2FA = { user: u, remember, code: String(Math.floor(100000 + Math.random() * 900000)) };
-    $('#twoFaCode').textContent = pending2FA.code;
+    pending2FA = {
+      user: u,
+      remember,
+      code: randomCode(6),
+      attempts: 0,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    };
     $('#twoFaInput').value = '';
+    const codeEl = $('#twoFaCode');
+    // Sin servidor de correo/SMS en esta instalación local, el código se muestra en pantalla.
+    // En un despliegue con backend esto debe enviarse fuera de banda y no mostrarse.
+    if (codeEl) codeEl.textContent = pending2FA.code;
     openModal('twoFaModal');
     return;
   }
@@ -2175,12 +2227,27 @@ $('#loginForm').addEventListener('submit', async (e) => {
 let pending2FA = null;
 $('#btnTwoFaOk').addEventListener('click', () => {
   if (!pending2FA) return;
+  if (Date.now() > pending2FA.expiresAt) {
+    pending2FA = null;
+    closeModal('twoFaModal');
+    toast('El código de verificación expiró. Inicia sesión de nuevo.', 'warn');
+    return;
+  }
   if ($('#twoFaInput').value.trim() === pending2FA.code) {
     const { user, remember } = pending2FA;
     pending2FA = null;
     closeModal('twoFaModal');
     completeLogin(user, remember);
-  } else toast('Código incorrecto. Inténtalo de nuevo.', 'error');
+    return;
+  }
+  pending2FA.attempts += 1;
+  if (pending2FA.attempts >= 3) {
+    pending2FA = null;
+    closeModal('twoFaModal');
+    toast('Demasiados intentos fallidos. Inicia sesión de nuevo.', 'error');
+    return;
+  }
+  toast('Código incorrecto. Inténtalo de nuevo.', 'error');
 });
 $('#btnTwoFaCancel').addEventListener('click', () => {
   pending2FA = null;
@@ -2273,15 +2340,21 @@ $('#forgotForm').addEventListener('submit', (e) => {
     return;
   }
   const email = $('#forgotEmail').value.trim().toLowerCase();
-  if (!DB.users.some((u) => u.email.toLowerCase() === email)) {
-    toast('No encontramos una cuenta con ese correo.', 'error');
+  if (!emailOk(email)) {
+    toast('Ingresa un correo válido.', 'error');
     return;
   }
-  forgotCode = String(Math.floor(100000 + Math.random() * 900000));
+  const exists = DB.users.some((u) => u.email.toLowerCase() === email);
+  // Respuesta uniforme para no revelar qué correos están registrados (enumeración de usuarios).
+  if (!exists || !DEMO_MODE) {
+    toast('Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.', 'info');
+    return;
+  }
+  forgotCode = randomCode(6);
   $('#forgotCode').textContent = forgotCode;
   $('#forgotUsername').value = email;
   $('#forgotResetForm').style.display = 'block';
-  toast('Código de verificación generado (simulado).', 'info');
+  toast('Modo demo: código de verificación generado en pantalla.', 'info');
 });
 $('#forgotResetForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -2314,7 +2387,7 @@ function completeLogin(u, remember = true) {
   updateNav();
   renderNotifs();
   log(`Inicio de sesión: ${u.name} (${u.role})`);
-  toast(`Bienvenido(a), <b>${esc(u.name.split(' ')[0])}</b>.`, 'success');
+  toast(`Bienvenido(a), ${u.name.split(' ')[0]}.`, 'success');
   if (u.role === 'admin') {
     showView('admin');
     renderAdmin('dashboard');
@@ -5519,6 +5592,9 @@ function printRecipe(savedIdx) {
     toast('Activa las ventanas emergentes para imprimir el PDF.', 'warn');
     return;
   }
+  try {
+    w.opener = null;
+  } catch (e) {}
   w.document
     .write(`<html><head><title>Receta — ${esc(DB.settings.name)}</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#16323a;max-width:680px;margin:auto}h1{color:${DB.settings.colors.primary};margin:0}hr{border:0;border-top:2px solid ${DB.settings.colors.primary};margin:16px 0}.rx{min-height:180px;white-space:pre-line;font-size:15px;line-height:1.7;padding:16px;background:#f4fbfb;border-radius:10px}</style></head><body>
   <h1>${esc(DB.settings.name)}</h1><p style="margin:4px 0;">${esc(DB.settings.address)} · Tel: ${esc(DB.settings.phone)}</p><hr>
@@ -5542,6 +5618,9 @@ function printPlan() {
     toast('Activa las ventanas emergentes para imprimir el PDF.', 'warn');
     return;
   }
+  try {
+    w.opener = null;
+  } catch (e) {}
   w.document
     .write(`<html><head><title>Presupuesto — ${esc(DB.settings.name)}</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#16323a;max-width:720px;margin:auto}h1{color:${DB.settings.colors.primary};margin:0}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9ecec;padding:9px;text-align:left}th{background:#e8f6f7}</style></head><body>
   <h1>${esc(DB.settings.name)}</h1><p>${esc(DB.settings.address)} · Tel: ${esc(DB.settings.phone)}</p><hr>
@@ -5674,6 +5753,9 @@ function printReceipt(id) {
     toast('Activa las ventanas emergentes para imprimir el recibo.', 'warn');
     return;
   }
+  try {
+    w.opener = null;
+  } catch (e) {}
   w.document
     .write(`<html><head><title>Recibo — ${esc(DB.settings.name)}</title><style>body{font-family:Arial;padding:40px;color:#16323a;max-width:520px}h1{color:#0F8B8D}.box{border:2px dashed #0F8B8D;border-radius:12px;padding:24px}</style></head><body>
   <div class="box"><h1>Recibo de pago</h1><p>${esc(DB.settings.name)} · ${esc(DB.settings.address)} · Tel: ${esc(DB.settings.phone)}</p><hr>
@@ -7029,10 +7111,20 @@ function deleteGallery(i) {
   renderAdmin('content');
 }
 /* --- Respaldo --- */
+function exportUserSafe(user) {
+  if (!user || typeof user !== 'object') return user;
+  const safe = { ...user };
+  delete safe.pass;
+  delete safe.passwordHash;
+  delete safe.passwordSalt;
+  delete safe.passwordIterations;
+  return safe;
+}
 function exportJSON() {
-  download('respaldo-colmenares.json', JSON.stringify(DB, null, 2));
+  const exportable = { ...DB, users: (DB.users || []).map(exportUserSafe) };
+  download('respaldo-colmenares.json', JSON.stringify(exportable, null, 2));
   log('Respaldo exportado');
-  toast('Respaldo descargado.', 'success');
+  toast('Respaldo descargado (sin contraseñas ni hashes).', 'success');
 }
 function toCSV(rows) {
   return rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -7109,7 +7201,7 @@ function exportCSV(kind) {
 function exportJSONSection(kind) {
   const map = {
     citas: DB.appointments,
-    pacientes: DB.users.filter((u) => u.role === 'paciente').map(({ pass, ...safe }) => safe),
+    pacientes: DB.users.filter((u) => u.role === 'paciente').map(exportUserSafe),
     comentarios: { resenas: DB.reviews, comentarios: DB.comments },
     publicaciones: DB.posts,
     pagos: DB.payments,
@@ -7124,6 +7216,11 @@ function exportPatientsCSV() {
 $('#importInput').addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  if (f.size > 25 * 1024 * 1024) {
+    toast('El archivo de respaldo es demasiado grande (máx. 25 MB).', 'error');
+    e.target.value = '';
+    return;
+  }
   const r = new FileReader();
   r.onload = () => {
     try {
@@ -7134,12 +7231,14 @@ $('#importInput').addEventListener('change', (e) => {
       const backup = localStorage.getItem(DB_KEY);
       if (backup) localStorage.setItem(`${DB_KEY}_pre_importa_${Date.now()}`, backup);
       DB = migrateDatabase(data);
+      ensureDBDefaults();
       saveDB();
       location.reload();
     } catch (err) {
       toast('Archivo de respaldo no válido o con una versión incompatible.', 'error');
     }
   };
+  r.onerror = () => toast('No se pudo leer el archivo de respaldo.', 'error');
   r.readAsText(f);
   e.target.value = '';
 });
@@ -7175,6 +7274,9 @@ function renderSettings(c) {
       </div>
       <div class="form-row">
         <div class="field"><label>Inactividad (minutos)</label><input class="input" type="number" id="gs_inact" value="${s.security.inactivity}"></div>
+        <div class="field"><label>Duración máxima de sesión (horas)</label><input class="input" type="number" id="gs_session" value="${s.security.sessionHours || 12}" min="1" max="168"></div>
+      </div>
+      <div class="form-row">
         <div class="field"><label>Verificación en dos pasos (admin)</label><select class="select" id="gs_2fa"><option value="1" ${s.security.twoFactor ? 'selected' : ''}>Activada</option><option value="0" ${!s.security.twoFactor ? 'selected' : ''}>Desactivada</option></select></div>
       </div>
       <button class="btn btn-primary btn-sm" onclick="saveSecuritySettings()"><i class="fa-solid fa-floppy-disk"></i> Guardar seguridad</button>
@@ -7217,6 +7319,7 @@ function saveSecuritySettings() {
   s.maxAttempts = Math.max(1, +$('#gs_attempts').value || 5);
   s.lockMinutes = Math.max(1, +$('#gs_lock').value || 5);
   s.inactivity = Math.max(1, +$('#gs_inact').value || 30);
+  s.sessionHours = Math.max(1, +$('#gs_session')?.value || 12);
   s.twoFactor = $('#gs_2fa').value === '1';
   saveDB();
   toast('Seguridad actualizada.', 'success');

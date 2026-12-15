@@ -40,8 +40,35 @@
     if (!path) return '';
     const value = String(path).trim();
     if (!value) return '';
-    if (/^https:\/\//i.test(value)) return value;
+    if (/^https:\/\//i.test(value)) {
+      // Solo se aceptan URLs https de hosts confiables.
+      try {
+        const parse = global.URL || (typeof URL !== 'undefined' ? URL : null);
+        if (parse) {
+          const url = new parse(value);
+          const base = new parse(global.SUPABASE_URL || 'https://invalid.invalid');
+          const okHost =
+            url.hostname === base.hostname ||
+            url.hostname === 'images.unsplash.com' ||
+            url.hostname === 'images.pexels.com';
+          return okHost ? value : '';
+        }
+        const hostMatch = value.match(/^https:\/\/([^/?#]+)/i);
+        const host = hostMatch ? hostMatch[1].toLowerCase() : '';
+        if (!host) return '';
+        const baseHost = String(global.SUPABASE_URL || '')
+          .replace(/^https?:\/\//i, '')
+          .split(/[/?#]/)[0]
+          .toLowerCase();
+        const okHost =
+          (baseHost && host === baseHost) || host === 'images.unsplash.com' || host === 'images.pexels.com';
+        return okHost ? value : '';
+      } catch (e) {
+        return '';
+      }
+    }
     if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//')) return '';
+    if (value.includes('..')) return '';
     return supabase.storage.from(bucket).getPublicUrl(value).data.publicUrl;
   }
 

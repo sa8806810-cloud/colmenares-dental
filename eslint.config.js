@@ -14,6 +14,7 @@ export default [
       globals: {
         window: 'readonly',
         document: 'readonly',
+        URL: 'readonly',
       },
     },
     rules,

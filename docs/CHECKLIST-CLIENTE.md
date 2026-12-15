@@ -18,3 +18,12 @@ Antes de hacer público el sitio, completar y verificar estos datos desde el pan
 - [ ] Revisa los textos legales con asesoría adecuada y activa “Textos legales revisados” solo después de aprobarlos.
 - [ ] Verifica avisos de privacidad, permisos de fotografías y consentimiento para tratar datos de salud.
 - [ ] Ejecuta el checklist manual en `docs/dev/PRUEBAS.md` y confirma el proceso de respaldos y restauración.
+
+## Seguridad al publicar
+
+- [ ] Sirve el sitio por HTTPS y aplica las cabeceras de `_headers` o `vercel.json` (ver `docs/SEGURIDAD.md`).
+- [ ] No publiques `index.original.html`, `tests/`, `tools/` ni archivos `.tmp-*` (ya excluidos en `.netlifyignore`).
+- [ ] Revisa que el modo demo esté desactivado (`DEMO_MODE = false`) antes de cargar datos reales.
+- [ ] Decide si usarás Supabase Auth + RLS para datos de pacientes; no uses `localStorage` con datos reales en producción.
+- [ ] Verifica el 2FA del administrador: si lo activas en un despliegue real, necesitas un canal para enviar el código.
+- [ ] Limita el acceso al panel de administración y guarda copias de seguridad cifradas.
