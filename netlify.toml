@@ -1,0 +1,17 @@
+# Configuración de despliegue en Netlify — Colmenares Dental Studio
+# El sitio es estático (HTML/CSS/JS sin framework). Netlify publica la raíz del repo
+# y aplica las cabeceras de seguridad definidas en `_headers`.
+# La app usa navegación por hash (#inicio, #servicios...), así que no necesita
+# redirecciones SPA: cualquier ruta inexistente mostrará `404.html`.
+
+[build]
+  publish = "."
+  # Valida lo que no requiere dependencias externas (handlers inline y pruebas).
+  # `npm run verify` completo (incluye eslint) se ejecuta en local.
+  command = "npm run verify:ci"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Las cabeceras de seguridad (CSP, X-Frame-Options, HSTS, etc.) están en `_headers`.
+# Netlify las lee automáticamente al publicar; no se duplican aquí.

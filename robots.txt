@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# No indexar archivos de desarrollo o respaldos si quedaran accesibles.
+Disallow: /docs/
+Disallow: /tests/
+Disallow: /tools/
+Disallow: /supabase/
+Disallow: /index.original.html
+Disallow: /package.json
+Disallow: /package-lock.json
