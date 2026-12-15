@@ -1,14 +1,17 @@
 # Archivos y carpetas que NO deben publicarse en Netlify (desarrollo, pruebas, docs internos)
 
 # Documentación interna y de desarrollo
+
 docs/dev/
-docs/AUDITORIA-*.md
+docs/AUDITORIA-\*.md
 PRUEBAS.md
 
 # Copias/originales
+
 index.original.html
 
 # Herramientas y pruebas
+
 tools/
 tests/
 package.json
@@ -20,12 +23,16 @@ eslint.config.js
 .vscode/
 
 # Backend SQL (se aplica en Supabase, no se sirve como archivo público)
+
 supabase/
 
 # Configuración de otros proveedores
+
 vercel.json
 
 # Temporales y auditorías
-audit-*
-.tmp-*
-*.log
+
+audit-_
+.tmp-_
+\*.log
+
