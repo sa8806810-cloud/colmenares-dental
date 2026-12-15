@@ -29,7 +29,7 @@ Si el alojamiento no soporta `_headers`, configure estas cabeceras en el servido
 - **XSS**: se escapa el texto de usuario con `esc()` antes de insertarlo en HTML; URLs pasan por `safeUrl()` (solo `http(s)`, `data:image/*;base64`, `blob:` y rutas relativas); los `onclick` con datos usan atributos `data-*`/listeners delegados; `toast()` usa `textContent`; el chat inserta mensajes propios con `textContent`.
 - **Contraseñas**: se guardan como PBKDF2-SHA256 con sal única (100 000 iteraciones). Nunca se exportan hashes/sal en respaldos JSON ni en “Descargar mis datos”.
 - **Sesión**: expira por inactividad y por duración máxima (`sessionHours`, por defecto 12 h); se cierra en todas las pestañas al cerrarse en una (`storage`); el bloqueo por intentos fallidos ya existía.
-- **2FA admin**: código generado con `crypto.getRandomValues` (no `Math.random`), expiración de 5 minutos y máximo 3 intentos. *En local no hay canal externo de envío: el código se muestra en pantalla; en un despliegue real debe enviarse fuera de banda y no mostrarse.*
+- **2FA admin**: código generado con `crypto.getRandomValues` (no `Math.random`), expiración de 5 minutos y máximo 3 intentos. _En local no hay canal externo de envío: el código se muestra en pantalla; en un despliegue real debe enviarse fuera de banda y no mostrarse._
 - **Recuperación de contraseña**: no revela qué correos están registrados (respuesta uniforme) y en modo producción no muestra códigos en pantalla.
 - **Respaldo/importación**: el JSON exportado omite hashes/sal; al importar se valida la forma del objeto y la coherencia de roles, y se limita el tamaño (25 MB).
 - **Service worker**: solo cachea recursos estáticos del mismo origen y navegación, no endpoints dinámicos ni orígenes externos.
@@ -41,3 +41,4 @@ Si el alojamiento no soporta `_headers`, configure estas cabeceras en el servido
 - Las operaciones de **Auth, citas, clínica y administración están en `localStorage`**; para datos reales de pacientes use Supabase Auth + RLS (ver `docs/SUPABASE.md`) o un backend equivalente.
 - El script de esta página usa `'unsafe-inline'` por los `onclick` y estilos inline existentes; para eliminar esa excepción habría que refactorizar a listeners y CSP con nonce/hash.
 - Configure HTTPS, copias de seguridad cifradas, política de retención de datos y un proceso de revisión legal (ver `docs/CHECKLIST-CLIENTE.md`).
+
