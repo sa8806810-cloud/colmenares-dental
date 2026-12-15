@@ -1,10 +1,10 @@
 # Diseño de migración a Supabase
 
-**Alcance de esta fase:** diseño y SQL únicamente. La app sigue usando el backend local; no se cambiaron `app.js`, `storage.js`, `config.js`, el HTML ni los flujos de usuario. El SQL es una propuesta para aplicar y probar en un proyecto Supabase aislado antes de usar datos reales.
+**Alcance actual:** diseño SQL (`schema.sql`, `policies.sql`, `fix-views.sql`) y adaptador público inicial (`js/data-supabase.js` + `js/config.js` + carga de lectura pública en `js/app.js` cuando `DATA_BACKEND = 'supabase'`). Con `DATA_BACKEND = 'local'` (valor por defecto), la app sigue usando el almacenamiento local. El SQL debe aplicarse y probarse en un proyecto Supabase aislado antes de usar datos reales.
 
 ## Entidades actuales y destino
 
-`js/app.js` guarda casi todo el dominio en un solo objeto `DB` bajo `cds_db_v1`. `js/storage.js` solo gestiona la sesión; no aparece cargado por `index.html` y esa lógica también está duplicada en `app.js`.
+`js/app.js` guarda casi todo el dominio en un solo objeto `DB` bajo `cds_db_v1` y también gestiona la sesión. Los archivos duplicados que antes existían en `js/` (`storage.js`, `utils.js`, `public.js`, etc.) se eliminaron; `index.html` solo carga `js/config.js`, `js/data-supabase.js` y `js/app.js`.
 
 | Entidad local (`DB`) | Tablas propuestas | Relación y notas |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Todas las tablas de dominio usan UUID como clave nueva y `legacy_id` cuando debe
 - Un trigger de `auth.users` crea `profiles` con `role = 'paciente'`. El metadata enviado desde el navegador no puede escoger un rol.
 - El primer administrador se crea manualmente en Authentication del Dashboard. El trigger crea su perfil como paciente; luego el operador identifica su UUID en Table Editor y cambia `profiles.role` a `administrador`. No se expondrá una función o formulario público para elevarse.
 - La app actual compara el rol `admin`; el adaptador futuro mapeará `administrador ↔ admin` en el límite de datos, sin renombrar componentes durante la primera etapa.
-- `private.has_any_role()` sirve a las políticas sin conceder lectura pública de perfiles. `public_profile_directory` proyecta solo los campos permitidos por las preferencias de privacidad; los datos de `profiles` no se consultan anónimamente. Las notas internas clínicas van en `clinical_staff_notes`, accesible solo a moderador/administrador.
+- `private.has_any_role()` sirve a las políticas sin conceder lectura pública de perfiles. `public.get_public_profile(uuid)` (definida en `supabase/fix-views.sql`) proyecta solo los campos permitidos por las preferencias de privacidad sin exponer vistas `SECURITY DEFINER` ni consultas anónimas sobre `profiles`. Las notas internas clínicas van en `clinical_staff_notes`, accesible solo a moderador/administrador.
 
 ## Claves locales observadas
 

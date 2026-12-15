@@ -13,11 +13,10 @@ Fecha: 2026-12-12 · Alcance: todos los archivos de `js/`.
 | Tareas de riesgo (sin `esc`) | 28 en `js/app.js` |
 | Archivos con riesgo | `js/app.js` únicamente |
 
-> **Aviso importante sobre los archivos duplicados.** `js/` contiene copias de casi todo el código:
-> `admin.js`, `auth.js`, `clinic.js`, `config.js`, `moderator.js`, `patient.js`, `public.js`, `settings.js`, `utils.js`.
-> Según `js/main.js` e `index.html`, **el único script que se carga es `js/app.js`**; los demás no se ejecutan.
-> Por eso el riesgo real se limita a `js/app.js`. En las copias, los números de línea difieren y los resultados
-> deberían aplicarse igual cuando se retiren o se sincronicen.
+> **Nota sobre los archivos duplicados (actualizada).** Al momento de la auditoría, `js/` contenía copias de casi todo
+> el código (`admin.js`, `auth.js`, `clinic.js`, `moderator.js`, `patient.js`, `public.js`, `settings.js`, `utils.js`, etc.).
+> Esas copias ya se eliminaron. `index.html` carga únicamente `js/config.js`, `js/data-supabase.js` y `js/app.js`,
+> por lo que el riesgo real se limita a `js/app.js`.
 
 ## Criterio
 

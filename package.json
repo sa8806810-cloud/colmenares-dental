@@ -7,6 +7,7 @@
     "start": "npx serve . -l 5500",
     "dev": "npx browser-sync start --server --port 5500 --files \"index.html,css/**,js/**,manifest.json,sw.js\"",
     "lint": "npx eslint js/*.js eslint.config.js",
+    "check:handlers": "node tools/check-handlers.mjs",
     "format": "npx prettier --write index.html css/*.css js/*.js manifest.json sw.js 404.html robots.txt sitemap.xml",
     "test": "node --test"
   },

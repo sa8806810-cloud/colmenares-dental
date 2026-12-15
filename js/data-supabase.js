@@ -3,13 +3,19 @@
   let client = null;
   let sdkLoading = null;
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   function loadSdk() {
     if (sdkLoading) return sdkLoading;
     sdkLoading = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
       script.onload = resolve;
-      script.onerror = () => reject(new Error('No se pudo descargar el cliente de Supabase.'));
+      script.onerror = () => {
+        sdkLoading = null;
+        script.remove();
+        reject(new Error('No se pudo descargar el cliente de Supabase.'));
+      };
       document.head.appendChild(script);
     });
     return sdkLoading;
@@ -33,9 +39,20 @@
   function publicAsset(supabase, bucket, path) {
     if (!path) return '';
     const value = String(path).trim();
+    if (!value) return '';
     if (/^https:\/\//i.test(value)) return value;
-    if (/^(?:javascript:|data:|blob:|\/\/)/i.test(value)) return '';
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//')) return '';
     return supabase.storage.from(bucket).getPublicUrl(value).data.publicUrl;
+  }
+
+  function toLocalISODate(isoValue) {
+    if (!isoValue) return '';
+    const date = new Date(isoValue);
+    if (Number.isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   async function loadPublicSiteData() {
@@ -87,37 +104,40 @@
         desc: service.description,
         icon: service.icon,
         img: publicAsset(supabase, 'clinic-gallery', service.image_path),
-        price: service.price == null ? 0 : Number(service.price),
+        price: service.price === null || service.price === undefined ? null : Number(service.price),
         duration: service.duration_minutes || 0,
         bookable: service.bookable,
       })),
-      blog: (blogResult.data || []).map((post) => ({
-        id: post.id,
-        title: post.title,
-        cat: post.category,
-        body: post.body,
-        img: publicAsset(supabase, 'clinic-gallery', post.image_path),
-        date: post.published_at ? post.published_at.slice(0, 10) : '',
-        scheduled: post.published_at ? post.published_at.slice(0, 10) : '',
-      })),
+      blog: (blogResult.data || []).map((post) => {
+        const localDate = toLocalISODate(post.published_at);
+        return {
+          id: post.id,
+          title: post.title,
+          cat: post.category,
+          body: post.body,
+          img: publicAsset(supabase, 'clinic-gallery', post.image_path),
+          date: localDate,
+          scheduled: localDate,
+        };
+      }),
     };
   }
 
   async function getPublicProfile(profileId) {
+    if (!profileId || !UUID_RE.test(String(profileId).trim())) return null;
     const supabase = await getClient();
-    const { data, error } = await supabase
-      .from('public_profiles_view')
-      .select('id,nombre,avatar_path,cover_path,biografia_publica')
-      .eq('id', profileId)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc('get_public_profile', {
+      p_profile_id: String(profileId).trim(),
+    });
     if (error) throw error;
-    if (!data) return null;
+    const row = Array.isArray(data) ? data[0] || null : data || null;
+    if (!row) return null;
     return {
-      id: data.id,
-      name: data.nombre || '',
-      avatar: publicAsset(supabase, 'profile-photos', data.avatar_path),
-      cover: publicAsset(supabase, 'profile-covers', data.cover_path),
-      bio: data.biografia_publica || '',
+      id: row.id,
+      name: row.nombre || '',
+      avatar: publicAsset(supabase, 'profile-photos', row.avatar_path),
+      cover: publicAsset(supabase, 'profile-covers', row.cover_path),
+      bio: row.biografia_publica || '',
     };
   }
 

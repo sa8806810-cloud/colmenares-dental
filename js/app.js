@@ -1211,6 +1211,7 @@ async function migratePasswordStorage() {
   if (changed) saveDB();
 }
 window.addEventListener('load', () => {
+  if (window.DATA_BACKEND === 'supabase') return;
   if (!passwordCryptoAvailable()) {
     toast('El inicio de sesión seguro requiere HTTPS o localhost. Abre el sitio con una conexión segura.', 'warn');
     return;
@@ -1377,11 +1378,14 @@ function applySettings() {
   const metaOgD = document.querySelector('meta[property="og:description"]');
   if (metaOgD) metaOgD.content = s.seo.desc;
   const metaOgI = document.querySelector('meta[property="og:image"]');
-  if (metaOgI && s.seo.og) metaOgI.content = s.seo.og;
+  const ogImg = safeUrl(s.seo.og);
+  if (metaOgI && ogImg) metaOgI.content = ogImg;
   const fav = document.querySelector('link[rel="icon"]');
-  if (fav && s.favicon) fav.href = s.favicon;
-  const logoHtml = s.logo
-    ? `<img src="${esc(s.logo)}" alt="Logo ${esc(s.name)}">`
+  const favUrl = safeUrl(s.favicon);
+  if (fav && favUrl) fav.href = favUrl;
+  const logoUrl = safeUrl(s.logo);
+  const logoHtml = logoUrl
+    ? `<img src="${esc(logoUrl)}" alt="Logo ${esc(s.name)}">`
     : '<i class="fa-solid fa-tooth"></i>';
   ['#logoIcon', '#logoIconF', '#modSidebar .logo-icon', '#adminSidebar .logo-icon'].forEach((sel) => {
     const el = $(sel);
@@ -1433,7 +1437,7 @@ function applySettings() {
   if ($('#btnContactCall')) { $('#btnContactCall').hidden = !phoneUrl; $('#btnContactCall').href = phoneUrl || '#contacto'; }
   const soc = $('#footerSocial').children;
   ['facebook', 'instagram', 'tiktok', 'youtube'].forEach((k, i) => {
-    if (soc[i]) soc[i].href = s.social[k] || '#';
+    if (soc[i]) soc[i].href = safeUrl(s.social[k], '#');
   });
   // Textos editables de secciones
   Object.entries(s.sectionTexts || {}).forEach(([k, txt]) => {
@@ -1574,21 +1578,27 @@ $('#adminTheme')?.addEventListener('click', () =>
 
 /* ---------- Render público ---------- */
 function renderServices() {
+  const contactTel = String(DB.settings.phone || DB.settings.whatsapp || '').replace(/[^\d+]/g, '');
   $('#servicesGrid').innerHTML =
     DB.services
       .map(
-        (s) => `
+        (s) => {
+          const imgSrc = safeUrl(s.img);
+          const consultHref = contactTel ? `tel:${esc(contactTel)}` : '#contacto';
+          const consultLabel = contactTel ? 'Consultar por teléfono' : 'Consultar información';
+          return `
     <article class="card service-card reveal">
-      ${s.img ? `<img class="sv-thumb" src="${esc(s.img)}" alt="${esc(s.name)}" loading="lazy">` : ''}
+      ${imgSrc ? `<img class="sv-thumb" src="${esc(imgSrc)}" alt="${esc(s.name)}" loading="lazy">` : ''}
       <span class="sv-ic"><i class="fa-solid ${esc(s.icon || 'fa-tooth')}"></i></span>
       <h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p>
       <div class="sv-meta"><span class="sv-price">${Number(s.price) > 0 ? `desde ${money(s.price)}` : 'Precio por confirmar'}</span>${Number(s.duration) > 0 ? `<span class="sv-dur"><i class="fa-regular fa-clock"></i> ${s.duration} min</span>` : ''}</div>
       ${
         s.bookable === false
-          ? `<a class="btn btn-ghost btn-sm btn-block" href="tel:+${esc(DB.settings.whatsapp)}"><i class="fa-solid fa-phone"></i> Consultar por teléfono</a>`
-          : `<button class="btn btn-outline btn-sm btn-block" onclick="openAppt('${s.id}')"><i class="fa-solid fa-calendar-plus"></i> Agendar</button>`
+          ? `<a class="btn btn-ghost btn-sm btn-block" href="${consultHref}"><i class="fa-solid fa-phone"></i> ${consultLabel}</a>`
+          : `<button class="btn btn-outline btn-sm btn-block" onclick="openAppt('${esc(s.id)}')"><i class="fa-solid fa-calendar-plus"></i> Agendar</button>`
       }
-    </article>`
+    </article>`;
+        }
       )
       .join('') || `<div class="empty"><i class="fa-solid fa-tooth"></i>No hay servicios disponibles.</div>`;
   observeReveals();
@@ -1598,7 +1608,7 @@ function renderDoctors() {
     .map(
       (d) => `
     <article class="card doctor-card reveal">
-      <img src="${esc(d.img)}" alt="${esc(d.name)}" loading="lazy">
+      <img src="${esc(safeUrl(d.img) || avatarFor({ name: d.name }))}" alt="${esc(d.name)}" loading="lazy">
       <div class="dc-body"><span class="spec">${esc(d.spec)}</span><h3 style="margin:6px 0 4px;">${esc(d.name)}</h3>
       <p style="color:var(--muted); font-size:.85rem; margin:0;"><i class="fa-regular fa-clock"></i> ${esc(d.hours)}</p></div>
     </article>`
@@ -1623,7 +1633,7 @@ function renderTestimonials() {
       <img src="${esc(r.avatar || avatarFor({ name: r.name }))}" alt="${esc(r.name)}" ${canView ? `style="cursor:pointer;" onclick="openPublicProfile('${esc(r.userId)}')"` : ''}>
       ${starsHTML(r.stars)}
       <blockquote>“${esc(r.text)}”</blockquote>
-      <b class="${canView ? 'clickable-user' : ''}" ${canView ? `onclick="openPublicProfile('${esc(r.userId)}')"` : ''}>${esc(r.name)}</b><br><small style="color:var(--muted);">Paciente verificado · ${fmtDateShort(new Date(r.ts).toISOString().slice(0, 10))}</small>
+      <b class="${canView ? 'clickable-user' : ''}" ${canView ? `onclick="openPublicProfile('${esc(r.userId)}')"` : ''}>${esc(r.name)}</b><br><small style="color:var(--muted);">Paciente verificado · ${fmtDateShort(formatLocalDate(new Date(r.ts)))}</small>
       ${r.reply ? `<div style="margin-top:16px; padding:12px 16px; border-radius:12px; background:var(--primary-soft); text-align:left; font-size:.88rem;"><b style="color:var(--primary-2);"><i class="fa-solid fa-tooth"></i> ${esc(DB.settings.name)}:</b> ${esc(r.reply)}</div>` : ''}
     </div></div>`;
         })
@@ -1731,8 +1741,14 @@ function openBlog(id) {
   const b = DB.blog.find((x) => x.id === id);
   if (!b) return;
   $('#blogModalTitle').textContent = b.title;
-  if (b.img) $('#blogModalImg').src = safeUrl(b.img);
-  else $('#blogModalImg').removeAttribute('src');
+  const imgSrc = safeUrl(b.img);
+  if (imgSrc) {
+    $('#blogModalImg').src = imgSrc;
+    $('#blogModalImg').style.display = '';
+  } else {
+    $('#blogModalImg').removeAttribute('src');
+    $('#blogModalImg').style.display = 'none';
+  }
   $('#blogModalImg').alt = b.title;
   $('#blogModalBody').innerHTML = esc(b.body);
   openModal('blogModal');
@@ -1769,8 +1785,8 @@ function selectBA(idx) {
   if (!list.length) return;
   activeBA = Math.max(0, Math.min(idx, list.length - 1));
   const item = list[activeBA];
-  $('#baBefore').src = item.before;
-  $('#baAfter').src = item.after;
+  $('#baBefore').src = safeUrl(item.before);
+  $('#baAfter').src = safeUrl(item.after);
   $('#baBefore').alt = item.title + ' — antes';
   $('#baAfter').alt = item.title + ' — después';
   $('#baRange').value = 50;
@@ -1793,19 +1809,21 @@ function renderGallery() {
             .join('')
         : '';
     if (list[activeBA]) {
-      $('#baBefore').src = list[activeBA].before;
-      $('#baAfter').src = list[activeBA].after;
+      $('#baBefore').src = safeUrl(list[activeBA].before);
+      $('#baAfter').src = safeUrl(list[activeBA].after);
     }
   }
   $('#galleryGrid').innerHTML = DB.gallery
     .map(
       (g, i) =>
-        `<img src="${esc(g)}" alt="Galería Colmenares Dental Studio ${i + 1}" loading="lazy" onclick="openGalleryByIdx(${i})">`
+        `<img src="${esc(safeUrl(g))}" alt="Galería Colmenares Dental Studio ${i + 1}" loading="lazy" onclick="openGalleryByIdx(${i})">`
     )
     .join('') || '<div class="empty" style="grid-column:1/-1;">Aún no hay imágenes en la galería.</div>';
 }
 function openLightbox(src, cap) {
-  $('#lbImg').src = src;
+  const cleanSrc = safeUrl(src);
+  if (!cleanSrc) return;
+  $('#lbImg').src = cleanSrc;
   $('#lbCap').textContent = cap || '';
   $('#lightbox').classList.add('open');
 }
@@ -1897,9 +1915,11 @@ $('#btnTriage').addEventListener('click', () => openModal('triageModal'));
 $('#btnTriageResult').addEventListener('click', () => {
   const score = Object.values(triageAns).reduce((a, b) => a + b, 0);
   const box = $('#triageResult');
-  if (score >= 4)
-    box.innerHTML = `<div class="result-box red"><i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;"></i><h3 style="margin:10px 0 6px;">Atención inmediata recomendada</h3><p>Tus síntomas pueden indicar una infección. Te recomendamos acudir hoy mismo o llamar ahora.</p><a class="btn" style="background:#b91c1c; color:#fff;" href="tel:+${DB.settings.whatsapp}"><i class="fa-solid fa-phone"></i> Llamar ahora</a></div>`;
-  else if (score >= 2)
+  if (score >= 4) {
+    const urgentTel = String(DB.settings.phone || DB.settings.whatsapp || '').replace(/[^\d+]/g, '');
+    const urgentHref = urgentTel ? `tel:${esc(urgentTel)}` : '#contacto';
+    box.innerHTML = `<div class="result-box red"><i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;"></i><h3 style="margin:10px 0 6px;">Atención inmediata recomendada</h3><p>Tus síntomas pueden indicar una infección. Te recomendamos acudir hoy mismo o llamar ahora.</p><a class="btn" style="background:#b91c1c; color:#fff;" href="${urgentHref}"><i class="fa-solid fa-phone"></i> ${urgentTel ? 'Llamar ahora' : 'Ir a contacto'}</a></div>`;
+  } else if (score >= 2)
     box.innerHTML = `<div class="result-box yellow"><i class="fa-solid fa-clock" style="font-size:2rem;"></i><h3 style="margin:10px 0 6px;">Cita pronto (en 1–3 días)</h3><p>Conviene revisar tu caso esta semana. Agenda tu cita en línea o por WhatsApp.</p><button class="btn" style="background:#92400e; color:#fff;" onclick="closeModal('triageModal'); openAppt()"><i class="fa-solid fa-calendar-check"></i> Agendar cita</button></div>`;
   else
     box.innerHTML = `<div class="result-box green"><i class="fa-solid fa-circle-check" style="font-size:2rem;"></i><h3 style="margin:10px 0 6px;">Cita normal</h3><p>No parece urgente. Agenda una revisión de rutina cuando te convenga.</p><button class="btn" style="background:#065f46; color:#fff;" onclick="closeModal('triageModal'); openAppt()"><i class="fa-solid fa-calendar-check"></i> Agendar cita</button></div>`;
@@ -2094,6 +2114,11 @@ $('#loginForm').addEventListener('submit', async (e) => {
     pass = $('#loginPass').value;
   const err = $('#loginError');
   err.style.display = 'none';
+  if (window.DATA_BACKEND === 'supabase') {
+    err.textContent = 'El inicio de sesión con Supabase aún no está habilitado en esta versión.';
+    err.style.display = 'block';
+    return;
+  }
   if (!passwordCryptoAvailable()) {
     err.textContent = 'El inicio de sesión seguro requiere HTTPS o localhost. Abre el sitio con una conexión segura.';
     err.style.display = 'block';
@@ -2173,6 +2198,11 @@ $('#registerForm').addEventListener('submit', async (e) => {
     ref = $('#regRef').value.trim().toUpperCase();
   const err = $('#regError');
   err.style.display = 'none';
+  if (window.DATA_BACKEND === 'supabase') {
+    err.textContent = 'El registro con Supabase aún no está habilitado en esta versión.';
+    err.style.display = 'block';
+    return;
+  }
   let ok = true;
   ok = fieldValid($('#regName'), name.length >= 3) && ok;
   ok = fieldValid($('#regEmail'), emailOk(email)) && ok;
@@ -2238,6 +2268,10 @@ $('#registerForm').addEventListener('submit', async (e) => {
 let forgotCode = null;
 $('#forgotForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (window.DATA_BACKEND === 'supabase') {
+    toast('La recuperación de contraseña con Supabase aún no está habilitada en esta versión.', 'warn');
+    return;
+  }
   const email = $('#forgotEmail').value.trim().toLowerCase();
   if (!DB.users.some((u) => u.email.toLowerCase() === email)) {
     toast('No encontramos una cuenta con ese correo.', 'error');
@@ -2261,8 +2295,15 @@ $('#forgotResetForm').addEventListener('submit', async (e) => {
     return;
   }
   const u = DB.users.find((x) => x.email.toLowerCase() === $('#forgotEmail').value.trim().toLowerCase());
+  if (!u) {
+    toast('No encontramos una cuenta con ese correo.', 'error');
+    return;
+  }
   await setUserPassword(u, np);
   saveDB();
+  forgotCode = null;
+  $('#forgotResetForm').reset();
+  $('#forgotResetForm').style.display = 'none';
   closeModal('forgotModal');
   toast('Contraseña actualizada. Ya puedes iniciar sesión.', 'success');
 });
@@ -2605,6 +2646,10 @@ $('#cookieReject').addEventListener('click', () => {
 });
 $('#contactForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (window.DATA_BACKEND === 'supabase') {
+    toast('El formulario de contacto con Supabase aún no está habilitado. Escríbenos por teléfono o WhatsApp.', 'warn');
+    return;
+  }
   DB.messages.unshift({
     id: uid(),
     name: $('#cfName').value.trim(),
@@ -2914,6 +2959,7 @@ function renderPatient() {
   $('#photosPreview').closest('.mini-card').style.display = pf.photos !== false ? '' : 'none';
   const photoTabBtn = $('#pTabs [data-tab="fotos"]');
   if (photoTabBtn) photoTabBtn.style.display = pf.photos !== false ? '' : 'none';
+  if (pf.photos === false && $('#tab-fotos')?.classList.contains('on')) switchPTab('publicaciones');
   $('#btnVisitorView').style.display = pf.publicProfiles !== false ? '' : 'none';
   $('#myReferralCode')?.closest('.mini-card') &&
     ($('#myReferralCode').closest('.mini-card').style.display = DB.settings.modules.referidos !== false ? '' : 'none');
@@ -2985,7 +3031,7 @@ function renderPhotosPreview(u) {
     ? list
         .map(
           (p) =>
-            `<img src="${esc(p.img)}" alt="${esc(p.desc || 'Foto')}" style="height:74px; width:100%; object-fit:cover; border-radius:9px; cursor:pointer;" onclick="openPhotoById('${p.id}')">`
+            `<img src="${esc(safeUrl(p.img))}" alt="${esc(p.desc || 'Foto')}" style="height:74px; width:100%; object-fit:cover; border-radius:9px; cursor:pointer;" onclick="openPhotoById('${p.id}')">`
         )
         .join('')
     : '<p style="color:var(--muted); font-size:.85rem; grid-column:1/-1;">Sin fotos aún.</p>';
@@ -3428,8 +3474,8 @@ function renderPhotos(u) {
           <div class="field" style="margin-bottom:0;"><label>Después</label><select class="select" id="myBaAfterSel" aria-label="Imagen de después" onchange="updatePersonalBA()">${opts(a0.id)}</select></div>
         </div>
         <div class="ba-wrap" style="max-height:360px;">
-          <img id="myBaBeforeImg" src="${esc(b0.img)}" alt="Antes">
-          <img id="myBaAfterImg" class="ba-after" src="${esc(a0.img)}" alt="Después">
+          <img id="myBaBeforeImg" src="${esc(safeUrl(b0.img))}" alt="Antes">
+          <img id="myBaAfterImg" class="ba-after" src="${esc(safeUrl(a0.img))}" alt="Después">
           <span class="ba-tag" style="left:14px;">ANTES</span><span class="ba-tag" style="right:14px;">DESPUÉS</span>
           <div class="ba-line" id="myBaLine"></div><div class="ba-handle" id="myBaHandle"><i class="fa-solid fa-left-right"></i></div>
           <input type="range" class="ba-range" min="0" max="100" value="50" aria-label="Comparar mi antes y después" oninput="slidePersonalBA(this.value)">
@@ -3446,7 +3492,7 @@ function renderPhotos(u) {
         .map(
           (p) => `
     <figure onclick="openPhotoById('${p.id}')">
-      <img src="${esc(p.img)}" alt="${esc(p.desc || 'Foto')}" loading="lazy">
+      <img src="${esc(safeUrl(p.img))}" alt="${esc(p.desc || 'Foto')}" loading="lazy">
       <figcaption>${esc(p.desc || 'Sin descripción')} · ${p.privacy === 'publica' ? '🌐' : '🔒'}</figcaption>
       ${
         currentAlbum !== 'consultorio'
@@ -3464,8 +3510,8 @@ function renderPhotos(u) {
 function updatePersonalBA() {
   const b = DB.photos.find((x) => x.id === $('#myBaBeforeSel')?.value);
   const a = DB.photos.find((x) => x.id === $('#myBaAfterSel')?.value);
-  if (b && $('#myBaBeforeImg')) $('#myBaBeforeImg').src = b.img;
-  if (a && $('#myBaAfterImg')) $('#myBaAfterImg').src = a.img;
+  if (b && $('#myBaBeforeImg')) $('#myBaBeforeImg').src = safeUrl(b.img);
+  if (a && $('#myBaAfterImg')) $('#myBaAfterImg').src = safeUrl(a.img);
 }
 function slidePersonalBA(v) {
   if ($('#myBaAfterImg')) $('#myBaAfterImg').style.clipPath = `inset(0 0 0 ${v}%)`;
@@ -3474,6 +3520,7 @@ function slidePersonalBA(v) {
 }
 function togglePhotoPrivacy(id) {
   const p = DB.photos.find((x) => x.id === id);
+  if (!p) return;
   p.privacy = p.privacy === 'publica' ? 'privada' : 'publica';
   saveDB();
   renderPhotos(currentUser);
@@ -3511,7 +3558,7 @@ function openAppt(serviceId, coupon, prefill) {
   $('#apptSuccess').style.display = 'none';
   const bookableSvcs = DB.services.filter((s) => s.bookable !== false || (prefill && prefill.serviceId === s.id));
   $('#apService').innerHTML = (bookableSvcs.length ? bookableSvcs : DB.services)
-    .map((s) => `<option value="${s.id}">${esc(s.name)} — ${money(s.price)}</option>`)
+    .map((s) => `<option value="${s.id}">${esc(s.name)} — ${Number(s.price) > 0 ? money(s.price) : 'Precio por confirmar'}</option>`)
     .join('');
   $('#apDoctor').innerHTML =
     `<option value="">Sin preferencia</option>` +
@@ -3521,6 +3568,7 @@ function openAppt(serviceId, coupon, prefill) {
   $('#apPhone').value = prefill?.phone || (u ? u.phone : '');
   $('#apEmail').value = prefill?.email || (u ? u.email : '');
   $('#apService').value = prefill?.serviceId || serviceId || '';
+  if ($('#apService').selectedIndex < 0 && $('#apService').options.length) $('#apService').selectedIndex = 0;
   $('#apDoctor').value = prefill?.doctorId || '';
   $('#apCoupon').value = prefill?.coupon || coupon || '';
   $('#apNotes').value = prefill?.notes || '';
@@ -3528,6 +3576,8 @@ function openAppt(serviceId, coupon, prefill) {
   di.min = dISO(0);
   di.value = prefill?.date || '';
   $('#apError').style.display = 'none';
+  $$('#apptForm .field').forEach((f) => f.classList.remove('invalid'));
+  $$('#apptForm .err').forEach((el) => el.classList.remove('err'));
   renderSlots();
   openModal('apptModal');
 }
@@ -3633,6 +3683,10 @@ function notifyWaitlistForSlot(appt) {
   }
 }
 $('#btnWaitlist').addEventListener('click', () => {
+  if (window.DATA_BACKEND === 'supabase') {
+    toast('La lista de espera con Supabase aún no está habilitada en esta versión.', 'warn');
+    return;
+  }
   const name = $('#apName').value.trim(),
     phone = $('#apPhone').value.trim(),
     date = $('#apDate').value;
@@ -3657,20 +3711,31 @@ $('#btnWaitlist').addEventListener('click', () => {
 });
 $('#apptForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  const err = $('#apError');
+  err.style.display = 'none';
+  if (window.DATA_BACKEND === 'supabase') {
+    err.textContent = 'Las citas en línea con Supabase aún no están habilitadas. Contáctanos por teléfono o WhatsApp.';
+    err.style.display = 'block';
+    return;
+  }
   const name = $('#apName').value.trim(),
     phone = $('#apPhone').value.trim(),
     email = $('#apEmail').value.trim().toLowerCase(),
     date = $('#apDate').value,
     coupon = $('#apCoupon').value.trim().toUpperCase(),
     notes = $('#apNotes').value.trim();
-  const err = $('#apError');
-  err.style.display = 'none';
   let ok = true;
   ok = fieldValid($('#apName'), name.length >= 3) && ok;
   ok = fieldValid($('#apPhone'), phoneOk(phone)) && ok;
   ok = fieldValid($('#apEmail'), emailOk(email)) && ok;
-  ok = fieldValid($('#apDate'), !!date) && ok;
-  if (!ok) return;
+  ok = fieldValid($('#apDate'), !!date && date >= dISO(0)) && ok;
+  if (!ok) {
+    if (date && date < dISO(0)) {
+      err.textContent = 'Selecciona una fecha de hoy en adelante.';
+      err.style.display = 'block';
+    }
+    return;
+  }
   const dow = new Date(date + 'T12:00:00').getDay();
   if (!DB.settings.workHours[dow] || DB.settings.holidays.includes(date)) {
     err.textContent = 'No atendemos en domingo ni en días no laborables. Elige otra fecha.';
@@ -3708,10 +3773,9 @@ $('#apptForm').addEventListener('submit', (e) => {
     status: 'pendiente',
   };
   const wasEdit = !!editingApptId;
-  let appt;
-  if (editingApptId) {
-    appt = DB.appointments.find((a) => a.id === editingApptId);
-    data.userId = appt?.userId || currentUser?.id || null;
+  let appt = editingApptId ? DB.appointments.find((a) => a.id === editingApptId) : null;
+  if (appt) {
+    data.userId = appt.userId || currentUser?.id || null;
     Object.assign(appt, data);
     appt.status = 'pendiente';
     toast('Cita reprogramada.', 'success');
@@ -3771,8 +3835,9 @@ function renderCitas(u) {
   const upcoming = mine.filter((a) => a.date >= dISO(0) && ['pendiente', 'confirmada'].includes(a.status));
   const past = mine.filter((a) => !upcoming.includes(a));
   // Recordatorio limpieza 6 meses
+  const cleanSvc = DB.services.find((s) => s.id === 's1' || s.id === 'service_1' || /limpieza/i.test(s.name));
   const lastClean = mine
-    .filter((a) => a.serviceId === 's1' && a.status === 'completada')
+    .filter((a) => ((cleanSvc && a.serviceId === cleanSvc.id) || /limpieza/i.test(a.service || '')) && a.status === 'completada')
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   const needClean = !lastClean || Date.now() - new Date(lastClean.date + 'T12:00:00') > 180 * 864e5;
   const card = (a) => {
@@ -3790,7 +3855,7 @@ function renderCitas(u) {
   };
   $('#citasList').innerHTML =
     (needClean
-      ? `<div class="mini-card" style="border-left:5px solid var(--accent);"><b><i class="fa-solid fa-bell" style="color:var(--accent-2);"></i> Recordatorio:</b> han pasado más de 6 meses desde tu última limpieza. ¡Agenda tu revisión de rutina! <button class="btn btn-accent btn-sm" style="margin-left:8px;" onclick="openAppt('s1')">Agendar limpieza</button></div>`
+      ? `<div class="mini-card" style="border-left:5px solid var(--accent);"><b><i class="fa-solid fa-bell" style="color:var(--accent-2);"></i> Recordatorio:</b> han pasado más de 6 meses desde tu última limpieza. ¡Agenda tu revisión de rutina! <button class="btn btn-accent btn-sm" style="margin-left:8px;" onclick="openAppt('${esc(cleanSvc?.id || '')}')">Agendar limpieza</button></div>`
       : '') +
     (upcoming.length ? `<h4 style="margin:18px 0 12px;">Próximas</h4>` + upcoming.map(card).join('') : '') +
     (past.length ? `<h4 style="margin:18px 0 12px;">Pasadas</h4>` + past.map(card).join('') : '') +
@@ -3801,6 +3866,7 @@ function renderCitas(u) {
 function cancelAppt(id) {
   confirmAction('Cancelar cita', '¿Seguro que quieres cancelar esta cita?', () => {
     const a = DB.appointments.find((x) => x.id === id);
+    if (!a) return;
     a.status = 'cancelada';
     saveDB();
     DB.users
@@ -3834,7 +3900,8 @@ function renderTimeline(u) {
 /* --- Reseñas --- */
 let reviewStars = 0,
   surveyStars = 0,
-  surveyApptId = null;
+  surveyApptId = null,
+  editingReviewId = null;
 function starWidget(el, cb) {
   el.innerHTML = [1, 2, 3, 4, 5]
     .map(
@@ -3894,22 +3961,32 @@ $('#btnSubmitReview').addEventListener('click', () => {
     return;
   }
   const status = DB.settings.moderationRequired ? 'pendiente' : 'aprobada';
-  DB.reviews.unshift({
-    id: uid(),
-    userId: u.id,
-    name: u.name,
-    avatar: avatarFor(u),
-    stars: reviewStars,
-    text,
-    status,
-    ts: Date.now(),
-    featured: false,
-  });
+  const existing = editingReviewId ? DB.reviews.find((r) => r.id === editingReviewId && r.userId === u.id) : null;
+  if (existing) {
+    existing.stars = reviewStars;
+    existing.text = text;
+    existing.status = status;
+    existing.ts = Date.now();
+  } else {
+    DB.reviews.unshift({
+      id: uid(),
+      userId: u.id,
+      name: u.name,
+      avatar: avatarFor(u),
+      stars: reviewStars,
+      text,
+      status,
+      ts: Date.now(),
+      featured: false,
+    });
+  }
+  editingReviewId = null;
   saveDB();
   $('#reviewText').value = '';
   reviewStars = 0;
   paintStars($('#reviewStars'), 0);
   renderMyReviews(u);
+  renderTestimonials();
   toast(
     status === 'pendiente'
       ? 'Reseña enviada. Se publicará tras la aprobación del moderador.'
@@ -3933,17 +4010,17 @@ function renderMyReviews(u) {
 function editReview(id) {
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
+  editingReviewId = r.id;
   $('#reviewText').value = r.text;
   reviewStars = r.stars;
   paintStars($('#reviewStars'), r.stars);
-  DB.reviews = DB.reviews.filter((x) => x.id !== id);
-  saveDB();
-  renderMyReviews(currentUser);
   switchPTab('resenas');
-  toast('Edita tu reseña y vuelve a enviarla.', 'info');
+  $('#reviewText').focus();
+  toast('Edita tu reseña y presiona Enviar reseña para guardar.', 'info');
 }
 function deleteReview(id) {
   confirmAction('Eliminar reseña', '¿Seguro que quieres eliminar esta reseña?', () => {
+    if (editingReviewId === id) editingReviewId = null;
     DB.reviews = DB.reviews.filter((r) => r.id !== id);
     saveDB();
     renderMyReviews(currentUser);
@@ -3995,12 +4072,17 @@ $('#btnSurveyReview').addEventListener('click', () => {
   renderTestimonials();
   toast('Reseña enviada. ¡Gracias por compartir tu experiencia!', 'success');
 });
-$('#surveyModal [data-close="surveyModal"]')?.addEventListener('click', () => {
+function dismissSurveyIfPending() {
+  if (!surveyApptId) return;
   const a = DB.appointments.find((x) => x.id === surveyApptId);
   if (a && !a.survey) {
     a.surveyDismissed = true;
     saveDB();
   }
+}
+$('#surveyModal [data-close="surveyModal"]')?.addEventListener('click', dismissSurveyIfPending);
+$('#surveyModal').addEventListener('click', (e) => {
+  if (e.target.id === 'surveyModal') dismissSurveyIfPending();
 });
 
 /* --- Configuración del paciente --- */
@@ -4021,7 +4103,7 @@ function renderConfig(u) {
   $('#prefPromo').checked = !!u.prefs.promo;
   $('#prefPublic').checked = !!u.prefs.public;
   $('#myReferralCode').textContent = u.referralCode || '—';
-  $('#referralRewardTxt').textContent = DB.settings.referral.reward;
+  $('#referralRewardTxt').textContent = DB.settings.referral.reward || 'un beneficio especial';
   $('#referralsList').innerHTML = (u.referrals || []).length
     ? `<b>Amigos referidos (${u.referrals.length}):</b>` +
       u.referrals
@@ -4092,9 +4174,15 @@ $('#btnDeleteAccount').addEventListener('click', () =>
     'Eliminar mi cuenta',
     'Se eliminarán tu perfil, citas y publicaciones. Esta acción no se puede deshacer.',
     () => {
-      DB.users = DB.users.filter((x) => x.id !== currentUser.id);
-      DB.appointments = DB.appointments.filter((a) => a.userId !== currentUser.id);
-      DB.posts = DB.posts.filter((p) => p.userId !== currentUser.id);
+      const uidToDelete = currentUser.id;
+      DB.users = DB.users.filter((x) => x.id !== uidToDelete);
+      DB.appointments = DB.appointments.filter((a) => a.userId !== uidToDelete);
+      DB.posts = DB.posts.filter((p) => p.userId !== uidToDelete);
+      DB.reviews = DB.reviews.filter((r) => r.userId !== uidToDelete);
+      DB.comments = DB.comments.filter((c) => c.userId !== uidToDelete);
+      DB.photos = DB.photos.filter((p) => p.userId !== uidToDelete);
+      DB.notifications = DB.notifications.filter((n) => n.userId !== uidToDelete);
+      delete DB.records[uidToDelete];
       saveDB();
       logout();
       toast('Cuenta eliminada.', 'info');
@@ -4120,8 +4208,9 @@ async function openPublicProfile(userId) {
         toast('Este perfil no está disponible públicamente.', 'warn');
         return;
       }
-      if (profile.cover) $('#vCover').src = profile.cover; else $('#vCover').removeAttribute('src');
-      if (profile.avatar) $('#vAvatar').src = profile.avatar; else $('#vAvatar').removeAttribute('src');
+      const cover = safeUrl(profile.cover);
+      if (cover) $('#vCover').src = cover; else $('#vCover').removeAttribute('src');
+      $('#vAvatar').src = safeUrl(profile.avatar) || avatarFor({ name: profile.name });
       $('#vName').textContent = profile.name;
       $('#vHandle').textContent = '';
       $('#vBio').textContent = profile.bio;
@@ -4156,7 +4245,8 @@ async function openPublicProfile(userId) {
   const pr = u.privacy || {};
   const cover = safeUrl(u.cover, DEMO_MODE ? DEFAULT_COVERS[0] : '');
   if (cover) $('#vCover').src = cover; else $('#vCover').removeAttribute('src');
-  $('#vAvatar').src = safeUrl(avatarFor(u), DEMO_MODE ? DEFAULT_COVERS[0] : '');
+  const avatarSrc = safeUrl(u.avatar) || avatarFor({ name: u.name });
+  $('#vAvatar').src = avatarSrc;
   $('#vName').textContent = u.name;
   $('#vHandle').textContent = handleOf(u);
   $('#vBio').textContent = pr.bio === 'publica' ? u.bio || u.profile.bio || '' : '';
@@ -4221,7 +4311,7 @@ $('#btnBackFromVisitor').addEventListener('click', () => {
     renderMod(currentModSection);
   } else if (prevViewBeforeVisitor === 'admin' && currentUser?.role === 'admin') {
     showView('admin');
-    renderAdmin('dashboard');
+    renderAdmin(currentAdminSection);
   } else showView('public');
 });
 
@@ -4285,6 +4375,8 @@ function reviewStatusBadge(s) {
 
 /* ---------- MODERADOR ---------- */
 let currentModSection = 'dashboard',
+  currentAdminSection = 'dashboard',
+  revFilter = 'pendiente',
   msgFilter = 'activos';
 function renderMod(section) {
   if (!requireRole(['moderador', 'admin'])) return;
@@ -4318,7 +4410,7 @@ function renderMod(section) {
       ${statCard('fa-star', '#f5b301', DB.reviews.filter((r) => r.status === 'pendiente').length, 'Reseñas pendientes')}
       ${statCard('fa-flag', '#e5484d', DB.reports.filter((r) => r.status === 'pendiente').length, 'Reportes pendientes')}
       ${statCard('fa-calendar-check', '#0F8B8D', DB.appointments.filter((a) => a.date === today && a.status !== 'cancelada').length, 'Citas de hoy')}
-      ${statCard('fa-envelope', '#7c5cd6', DB.messages.filter((m) => !m.read).length, 'Mensajes sin leer')}
+      ${statCard('fa-envelope', '#7c5cd6', DB.messages.filter((m) => !m.read && !m.archived).length, 'Mensajes sin leer')}
     </div>
     <div class="table-wrap"><table class="tbl"><thead><tr><th>Actividad reciente</th><th>Usuario</th><th>Fecha</th></tr></thead><tbody>
     ${
@@ -4333,9 +4425,10 @@ function renderMod(section) {
     </tbody></table></div>`;
   } else if (section === 'reviews') {
     c.innerHTML = `<div class="filter-bar"><div class="pill-tabs" id="revFilter">
-      ${['pendiente', 'aprobada', 'rechazada', 'todas'].map((f, i) => `<button class="${i === 0 ? 'on' : ''}" data-f="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}
+      ${['pendiente', 'aprobada', 'rechazada', 'todas'].map((f) => `<button class="${revFilter === f ? 'on' : ''}" data-f="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}
     </div></div><div id="revList"></div><h3 style="margin:28px 0 14px;">Comentarios en publicaciones</h3><div id="comList"></div>`;
     const draw = (f) => {
+      revFilter = f;
       const list = DB.reviews.filter((r) => f === 'todas' || r.status === f);
       $('#revList').innerHTML = list.length
         ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Paciente</th><th>Calificación</th><th>Comentario</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
@@ -4370,7 +4463,7 @@ function renderMod(section) {
         .join('')}</tbody></table></div>`
         : '<div class="empty"><i class="fa-regular fa-comment"></i>Sin comentarios en este filtro.</div>';
     };
-    draw('pendiente');
+    draw(revFilter);
     $$('#revFilter button').forEach((b) =>
       b.addEventListener('click', () => {
         $$('#revFilter button').forEach((x) => x.classList.remove('on'));
@@ -4508,7 +4601,11 @@ function renderMod(section) {
     c.innerHTML = `<div class="mini-card" style="max-width:640px;"><h4><i class="fa-solid fa-ban"></i> Palabras prohibidas</h4>
       <p style="color:var(--muted); font-size:.88rem;">Las publicaciones, comentarios y reseñas que contengan estas palabras serán bloqueadas automáticamente.</p>
       <div style="display:flex; gap:8px; margin:14px 0;"><input class="input" id="newBanned" aria-label="Nueva palabra o frase prohibida" placeholder="Nueva palabra o frase"><button class="btn btn-primary btn-sm" onclick="addBanned()">Agregar</button></div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">${DB.bannedWords.map((w) => `<span class="chip" style="background:#fde2e2; color:#b91c1c;">${esc(w)} <button style="background:none;border:none;color:inherit;cursor:pointer;" onclick="removeBanned('${esc(w)}')"><i class="fa-solid fa-xmark"></i></button></span>`).join('')}</div></div>`;
+      <div style="display:flex; gap:8px; flex-wrap:wrap;" id="bannedWordsWrap">${DB.bannedWords.map((w) => `<span class="chip" style="background:#fde2e2; color:#b91c1c;">${esc(w)} <button style="background:none;border:none;color:inherit;cursor:pointer;" data-remove-banned="${esc(w)}"><i class="fa-solid fa-xmark"></i></button></span>`).join('')}</div></div>`;
+    $('#bannedWordsWrap')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-banned]');
+      if (btn) removeBanned(btn.dataset.removeBanned);
+    });
   } else if (section === 'logs') {
     renderLogsView(c, false);
   }
@@ -4537,16 +4634,18 @@ function renderLogsView(c, isAdmin) {
 }
 function modReview(id, st) {
   const r = DB.reviews.find((x) => x.id === id);
+  if (!r) return;
   r.status = st;
   saveDB();
   log(`Reseña ${st}: ${r.name}`);
-  if (st === 'aprobada') notify(r.userId, '¡Tu reseña fue aprobada y ya es visible!', 'fa-star');
+  if (st === 'aprobada' && r.userId) notify(r.userId, '¡Tu reseña fue aprobada y ya es visible!', 'fa-star');
   renderMod('reviews');
   renderTestimonials();
   toast('Reseña ' + st + '.', 'success');
 }
 function modFeature(id) {
   const r = DB.reviews.find((x) => x.id === id);
+  if (!r) return;
   r.featured = !r.featured;
   saveDB();
   log(`Reseña ${r.featured ? 'destacada' : 'sin destacar'}: ${r.name}`);
@@ -4602,6 +4701,7 @@ function modDeleteReview(id) {
 }
 function modComment(id, st) {
   const cm = DB.comments.find((x) => x.id === id);
+  if (!cm) return;
   cm.status = st;
   saveDB();
   log(`Comentario ${st}`);
@@ -4616,6 +4716,7 @@ function modDeleteComment(id) {
 }
 function modPost(id, st) {
   const p = DB.posts.find((x) => x.id === id);
+  if (!p) return;
   p.status = st;
   saveDB();
   log(`Publicación ${st}`);
@@ -4709,14 +4810,19 @@ function suspendTemp(uidv) {
 }
 function resolveReport(id, remove) {
   const r = DB.reports.find((x) => x.id === id);
+  if (!r) return;
   r.status = 'resuelto';
   if (remove) {
-    DB.posts = DB.posts.filter((p) => p.id !== r.targetId);
-    DB.comments = DB.comments.filter((c) => c.id !== r.targetId);
+    if (r.targetType === 'reseña') DB.reviews = DB.reviews.filter((x) => x.id !== r.targetId);
+    else {
+      DB.posts = DB.posts.filter((p) => p.id !== r.targetId);
+      DB.comments = DB.comments.filter((c) => c.id !== r.targetId);
+    }
   }
   saveDB();
   log('Reporte resuelto');
   renderMod('reports');
+  renderTestimonials();
   toast('Reporte resuelto.', 'success');
 }
 function removeWaitlist(id) {
@@ -4726,6 +4832,7 @@ function removeWaitlist(id) {
 }
 function msgRead(id) {
   const m = DB.messages.find((x) => x.id === id);
+  if (!m) return;
   m.read = !m.read;
   saveDB();
   renderMod('messages');
@@ -4752,6 +4859,7 @@ function msgReply(id) {
 }
 function msgArchive(id) {
   const m = DB.messages.find((x) => x.id === id);
+  if (!m) return;
   m.archived = !m.archived;
   saveDB();
   renderMod('messages');
@@ -4775,9 +4883,7 @@ function publishWall() {
     id: uid(),
     userId: 'clinic',
     name: DB.settings.name,
-    avatar:
-      DB.settings.logo ||
-      'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=200&q=80',
+    avatar: safeUrl(DB.settings.logo) || avatarFor({ name: DB.settings.name }),
     text,
     img: $('#wallImg').value.trim(),
     privacy: 'publica',
@@ -4808,6 +4914,7 @@ function removeBanned(w) {
 }
 function toggleSuspend(id) {
   const u = DB.users.find((x) => x.id === id);
+  if (!u) return;
   u.suspended = !u.suspended;
   u.suspendedUntil = 0;
   saveDB();
@@ -4978,23 +5085,27 @@ function bindApptTable() {
   drawApptTable();
 }
 /* Calendario visual mensual y semanal de citas con filtro por doctor */
-let calMonth = new Date().toISOString().slice(0, 7),
+let calMonth = dISO(0).slice(0, 7),
   calMode = 'list';
+function formatLocalDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 let calWeekStart = (() => {
   const d = new Date();
   const diff = (d.getDay() + 6) % 7;
   d.setDate(d.getDate() - diff);
-  return d.toISOString().slice(0, 10);
+  return formatLocalDate(d);
 })();
 function shiftCal(d) {
   if (calMode === 'week') {
     const dt = new Date(calWeekStart + 'T12:00:00');
     dt.setDate(dt.getDate() + d * 7);
-    calWeekStart = dt.toISOString().slice(0, 10);
+    calWeekStart = formatLocalDate(dt);
     drawWeekCal();
   } else {
     const [y, m] = calMonth.split('-').map(Number);
-    calMonth = new Date(y, m - 1 + d, 1).toISOString().slice(0, 7);
+    const dt = new Date(y, m - 1 + d, 1);
+    calMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
     drawCal();
   }
 }
@@ -5020,6 +5131,9 @@ function renderApptSection(c) {
     else if (calMode === 'week') drawWeekCal();
     else {
       c.querySelector('#apptMain').innerHTML = apptTableHTML(true);
+      ['#afDate', '#afStatus', '#afService', '#afDoctor'].forEach((sel) =>
+        c.querySelector(sel)?.addEventListener('change', drawApptTable)
+      );
       drawApptTable();
     }
   };
@@ -5043,7 +5157,7 @@ function drawWeekCal() {
     const d = new Date(startDt);
     d.setDate(d.getDate() + i);
     return {
-      iso: d.toISOString().slice(0, 10),
+      iso: formatLocalDate(d),
       label: d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' }),
     };
   });
@@ -5369,6 +5483,7 @@ function initSignature() {
 }
 function clearSignature() {
   const cv = $('#sigCanvas');
+  if (!cv || !sigCtx) return;
   sigCtx.fillStyle = '#ffffff';
   sigCtx.fillRect(0, 0, cv.width, cv.height);
 }
@@ -5436,21 +5551,21 @@ function printPlan() {
   ${rec.plan.map((p) => `<tr><td>${esc(p.service)}</td><td>${money(p.price)}</td><td>${money(p.discount)}</td><td>${money(p.paid)}</td><td><b>${money(p.price - p.discount - p.paid)}</b></td></tr>`).join('')}
   </tbody></table>
   <p style="font-size:16px;">Total neto: <b>${money(total)}</b> &nbsp;|&nbsp; Abonado: <b>${money(paid)}</b> &nbsp;|&nbsp; Saldo pendiente: <b style="color:#F96D3F;">${money(total - paid)}</b></p>
-  ${rec.consent ? `<p><b>Consentimiento firmado:</b><br><img src="${rec.consent}" style="max-height:80px;border:1px solid #ccc;border-radius:6px;"></p>` : ''}
+  ${rec.consent ? `<p><b>Consentimiento firmado:</b><br><img src="${esc(safeUrl(rec.consent))}" style="max-height:80px;border:1px solid #ccc;border-radius:6px;"></p>` : ''}
   <script>window.print()<\/script></body></html>`);
   w.document.close();
 }
 function drawPlan(el) {
   const rec = getRecord(clinPatient);
-  const total = rec.plan.reduce((a, p) => a + (p.price - p.discount), 0);
-  const paid = rec.plan.reduce((a, p) => a + p.paid, 0);
+  const total = rec.plan.reduce((a, p) => a + ((Number(p.price) || 0) - (Number(p.discount) || 0)), 0);
+  const paid = rec.plan.reduce((a, p) => a + (Number(p.paid) || 0), 0);
   el.innerHTML = `<div class="grid-2" style="align-items:start;">
     <div class="mini-card"><h4><i class="fa-solid fa-clipboard-list"></i> Plan de tratamiento y presupuesto</h4>
       <div class="table-wrap" style="box-shadow:none;"><table class="tbl" style="min-width:0;"><thead><tr><th>Servicio</th><th>Precio</th><th>Dto.</th><th>Abonos</th><th>Saldo</th><th></th></tr></thead><tbody>
-      ${rec.plan.map((p, i) => `<tr><td>${esc(p.service)}</td><td>${money(p.price)}</td><td>${money(p.discount)}</td><td>${money(p.paid)}</td><td><b>${money(p.price - p.discount - p.paid)}</b></td><td><button class="mini-btn danger" onclick="removePlanRow(${i})"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') || '<tr><td colspan="6">Sin partidas.</td></tr>'}
+      ${rec.plan.map((p, i) => `<tr><td>${esc(p.service)}</td><td>${money(p.price)}</td><td>${money(p.discount)}</td><td>${money(p.paid)}</td><td><b>${money((Number(p.price) || 0) - (Number(p.discount) || 0) - (Number(p.paid) || 0))}</b></td><td><button class="mini-btn danger" onclick="removePlanRow(${i})"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') || '<tr><td colspan="6">Sin partidas.</td></tr>'}
       </tbody></table></div>
       <div class="form-row" style="margin-top:14px;">
-        <div class="field"><label>Servicio</label><select class="select" id="planService" aria-label="Servicio del plan de tratamiento">${DB.services.map((s) => `<option value="${esc(s.name)}" data-p="${s.price}">${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Servicio</label><select class="select" id="planService" aria-label="Servicio del plan de tratamiento">${DB.services.map((s) => `<option value="${esc(s.name)}" data-p="${Number(s.price) || 0}">${esc(s.name)}</option>`).join('')}</select></div>
         <div class="field"><label>Descuento ($)</label><input class="input" type="number" id="planDiscount" aria-label="Descuento del plan de tratamiento en pesos" value="0" min="0"></div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -5507,11 +5622,15 @@ function renderIncomeReport() {
 }
 function addPlanRow() {
   const sel = $('#planService');
+  if (!sel || !sel.selectedOptions.length) {
+    toast('Agrega primero un servicio en Contenido.', 'warn');
+    return;
+  }
   const rec = getRecord(clinPatient);
   rec.plan.push({
     service: sel.value,
-    price: +sel.selectedOptions[0].dataset.p,
-    discount: +$('#planDiscount').value || 0,
+    price: Number(sel.selectedOptions[0].dataset.p) || 0,
+    discount: Math.max(0, +$('#planDiscount').value || 0),
     paid: 0,
   });
   saveDB();
@@ -5551,9 +5670,13 @@ function printReceipt(id) {
   const p = DB.payments.find((x) => x.id === id);
   if (!p) return;
   const w = window.open('', '_blank');
+  if (!w) {
+    toast('Activa las ventanas emergentes para imprimir el recibo.', 'warn');
+    return;
+  }
   w.document
-    .write(`<html><head><title>Recibo — Colmenares Dental Studio</title><style>body{font-family:Arial;padding:40px;color:#16323a;max-width:520px}h1{color:#0F8B8D}.box{border:2px dashed #0F8B8D;border-radius:12px;padding:24px}</style></head><body>
-  <div class="box"><h1>Recibo de pago</h1><p>Colmenares Dental Studio · ${DB.settings.address} · Tel: ${DB.settings.phone}</p><hr>
+    .write(`<html><head><title>Recibo — ${esc(DB.settings.name)}</title><style>body{font-family:Arial;padding:40px;color:#16323a;max-width:520px}h1{color:#0F8B8D}.box{border:2px dashed #0F8B8D;border-radius:12px;padding:24px}</style></head><body>
+  <div class="box"><h1>Recibo de pago</h1><p>${esc(DB.settings.name)} · ${esc(DB.settings.address)} · Tel: ${esc(DB.settings.phone)}</p><hr>
   <p><b>Paciente:</b> ${esc(p.patient)}</p><p><b>Concepto:</b> ${esc(p.concept)}</p><p><b>Fecha:</b> ${fmtDate(p.date)}</p><p><b>Método:</b> ${esc(p.method)}</p>
   <h2 style="color:#0F8B8D;">Monto: ${money(p.amount)}</h2><p>¡Gracias por tu confianza!</p></div><script>window.print()<\/script></body></html>`);
   w.document.close();
@@ -5567,7 +5690,7 @@ function drawPayChart() {
   for (let i = 5; i >= 0; i--) {
     const d = new Date();
     d.setMonth(d.getMonth() - i);
-    const key = d.toISOString().slice(0, 7);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     labels.push(d.toLocaleDateString('es-MX', { month: 'short' }));
     data.push(DB.payments.filter((p) => p.date.startsWith(key)).reduce((a, p) => a + p.amount, 0));
   }
@@ -5632,7 +5755,7 @@ function drawAgenda(el) {
       const today = DB.appointments.filter(
         (a) => a.doctorId === d.id && a.date === dISO(0) && a.status !== 'cancelada'
       );
-      return `<div class="mini-card"><div style="display:flex; gap:12px; align-items:center;"><img src="${esc(d.img)}" alt="${esc(d.name)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;"><div><b>${esc(d.name)}</b><br><small style="color:var(--muted);">${esc(d.spec)}</small></div></div>
+      return `<div class="mini-card"><div style="display:flex; gap:12px; align-items:center;"><img src="${esc(safeUrl(d.img) || avatarFor({ name: d.name }))}" alt="${esc(d.name)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;"><div><b>${esc(d.name)}</b><br><small style="color:var(--muted);">${esc(d.spec)}</small></div></div>
     <p style="font-size:.85rem; color:var(--muted); margin:12px 0;">${esc(d.hours)}</p>
     <b style="font-size:.85rem;">Citas de hoy (${today.length}):</b>
     ${today.map((a) => `<div class="summary-row"><span>${esc(a.time)} h · ${esc(a.service)}</span><span class="status-badge st-${a.status}">${a.status}</span></div>`).join('') || '<p style="color:var(--muted); font-size:.85rem;">Sin citas hoy.</p>'}</div>`;
@@ -5644,6 +5767,8 @@ function drawAgenda(el) {
 let chartInsts = {};
 function renderAdmin(section) {
   if (!requireRole('admin')) return;
+  currentAdminSection = section;
+  $$('#adminSidebar .side-link[data-admin]').forEach((x) => x.classList.toggle('on', x.dataset.admin === section));
   const titles = {
     dashboard: 'Resumen',
     custom: 'Personalización',
@@ -5672,7 +5797,7 @@ function renderAdmin(section) {
         .reduce((a, u) => {
           const r = DB.records[u.id];
           if (!r) return a;
-          return a + r.plan.reduce((x, p) => x + (p.price - p.discount - p.paid), 0);
+          return a + r.plan.reduce((x, p) => x + ((Number(p.price) || 0) - (Number(p.discount) || 0) - (Number(p.paid) || 0)), 0);
         }, 0);
       c.innerHTML = `<div class="stat-grid">
         ${statCard('fa-users', '#0F8B8D', DB.users.filter((u) => u.role === 'paciente').length, 'Total pacientes')}
@@ -5757,7 +5882,7 @@ function drawAdminCharts() {
   for (let i = 5; i >= 0; i--) {
     const d = new Date();
     d.setMonth(d.getMonth() - i);
-    keys.push(d.toISOString().slice(0, 7));
+    keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
     months.push(d.toLocaleDateString('es-MX', { month: 'short' }));
   }
   const mk = (id, type, labels, data, color) => {
@@ -5797,7 +5922,7 @@ function drawAdminCharts() {
     'bar',
     months,
     keys.map(
-      (k) => DB.users.filter((u) => u.role === 'paciente' && new Date(u.createdAt).toISOString().startsWith(k)).length
+      (k) => DB.users.filter((u) => u.role === 'paciente' && formatLocalDate(new Date(u.createdAt)).startsWith(k)).length
     ),
     '#7c5cd6'
   );
@@ -5967,9 +6092,9 @@ function renderCustom(c) {
       )
       .join('')}
     <p style="font-weight:700; font-size:.9rem; margin:14px 0 8px;"><i class="fa-solid fa-hashtag" style="color:var(--primary);"></i> Contadores de "Nosotros"</p>
-    ${s.counters.map((ct, i) => `<div class="form-row"><div class="field"><label for="cnt_${i}_val">Contador ${i + 1} — número</label><input class="input" type="number" id="cnt_${i}_val" value="${+ct.val || 0}"></div><div class="field"><label for="cnt_${i}_lbl">Etiqueta</label><input class="input" id="cnt_${i}_lbl" value="${esc(ct.label)}"></div></div>`).join('')}
+    ${Array.from({ length: 4 }, (_, i) => s.counters?.[i] || { val: 0, label: '' }).map((ct, i) => `<div class="form-row"><div class="field"><label for="cnt_${i}_val">Contador ${i + 1} — número</label><input class="input" type="number" id="cnt_${i}_val" value="${+ct.val || 0}"></div><div class="field"><label for="cnt_${i}_lbl">Etiqueta</label><input class="input" id="cnt_${i}_lbl" value="${esc(ct.label)}"></div></div>`).join('')}
     <p style="font-weight:700; font-size:.9rem; margin:14px 0 8px;"><i class="fa-solid fa-heart" style="color:var(--primary);"></i> Tarjetas "Por qué elegirnos"</p>
-    ${s.whyItems.map((w, i) => `<div class="form-row"><div class="field"><label for="why_${i}_title">Punto ${i + 1} — título / ícono</label><div class="input-group"><input class="input" id="why_${i}_title" value="${esc(w.title)}"><input class="input" id="why_${i}_icon" value="${esc(w.icon)}" style="max-width:150px;"></div></div><div class="field"><label for="why_${i}_desc">Descripción</label><input class="input" id="why_${i}_desc" value="${esc(w.desc)}"></div></div>`).join('')}
+    ${Array.from({ length: 4 }, (_, i) => s.whyItems?.[i] || { icon: 'fa-star', title: '', desc: '' }).map((w, i) => `<div class="form-row"><div class="field"><label for="why_${i}_title">Punto ${i + 1} — título / ícono</label><div class="input-group"><input class="input" id="why_${i}_title" value="${esc(w.title)}"><input class="input" id="why_${i}_icon" value="${esc(w.icon)}" style="max-width:150px;"></div></div><div class="field"><label for="why_${i}_desc">Descripción</label><input class="input" id="why_${i}_desc" value="${esc(w.desc)}"></div></div>`).join('')}
     <button class="btn btn-primary btn-sm" onclick="saveCustomHero()"><i class="fa-solid fa-floppy-disk"></i> Aplicar cambios</button>
   </fieldset>
   <fieldset class="cfg"><legend>Secciones: orden, visibilidad y títulos</legend>
@@ -6287,6 +6412,10 @@ function renderUsers(c) {
   $('#userRoleFilter').addEventListener('change', draw);
 }
 async function createUser() {
+  if (!passwordCryptoAvailable()) {
+    toast('La creación de usuarios requiere HTTPS o localhost.', 'error');
+    return;
+  }
   const name = $('#nu_name').value.trim(),
     email = $('#nu_email').value.trim().toLowerCase(),
     pass = $('#nu_pass').value,
@@ -6319,6 +6448,12 @@ async function createUser() {
 }
 function changeRole(id, role) {
   const u = DB.users.find((x) => x.id === id);
+  if (!u) return;
+  if (u.id === currentUser.id && role !== 'admin') {
+    toast('No puedes quitar tu propio rol de administrador.', 'error');
+    renderAdmin('users');
+    return;
+  }
   u.role = role;
   saveDB();
   log(`Rol cambiado: ${u.name} → ${role}`);
@@ -6347,6 +6482,11 @@ function resetUserPass(id) {
 }
 function toggleSuspendAdmin(id) {
   const u = DB.users.find((x) => x.id === id);
+  if (!u) return;
+  if (u.id === currentUser.id) {
+    toast('No puedes suspender tu propia cuenta.', 'error');
+    return;
+  }
   u.suspended = !u.suspended;
   u.suspendedUntil = 0;
   saveDB();
@@ -6377,6 +6517,7 @@ function editUserProfile(id) {
 }
 function cleanProfile(id) {
   const u = DB.users.find((x) => x.id === id);
+  if (!u) return;
   confirmAction('Limpiar perfil', 'Se borrarán publicaciones, fotos y reseñas de ' + u.name + '.', () => {
     DB.posts = DB.posts.filter((p) => p.userId !== id);
     DB.photos = DB.photos.filter((p) => p.userId !== id);
@@ -6387,6 +6528,7 @@ function cleanProfile(id) {
 }
 function deleteUser(id) {
   const u = DB.users.find((x) => x.id === id);
+  if (!u) return;
   if (u.id === currentUser.id) {
     toast('No puedes eliminar tu propia cuenta.', 'error');
     return;
@@ -6414,8 +6556,9 @@ function openEditorModal(title, html, onSave) {
   $('#editorBody').innerHTML =
     html +
     `<div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;"><button class="btn btn-ghost btn-sm" onclick="closeModal('editorModal')">Cancelar</button><button class="btn btn-primary btn-sm" id="editorSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Guardar cambios</button></div>`;
-  $('#editorSaveBtn').addEventListener('click', () => {
-    if (onSave() !== false) closeModal('editorModal');
+  $('#editorSaveBtn').addEventListener('click', async () => {
+    const result = await onSave();
+    if (result !== false) closeModal('editorModal');
   });
   openModal('editorModal');
 }
@@ -6431,7 +6574,7 @@ function renderContent(c) {
           s,
           i,
           arr
-        ) => `<tr><td><i class="fa-solid ${esc(s.icon || 'fa-tooth')}" style="color:var(--primary); width:18px;"></i> <b>${esc(s.name)}</b><br><small style="color:var(--muted);">${esc(s.desc.slice(0, 62))}…</small></td><td>${money(s.price)}</td><td>${s.duration} min</td>
+        ) => `<tr><td><i class="fa-solid ${esc(s.icon || 'fa-tooth')}" style="color:var(--primary); width:18px;"></i> <b>${esc(s.name)}</b><br><small style="color:var(--muted);">${esc((s.desc || '').slice(0, 62))}…</small></td><td>${Number(s.price) > 0 ? money(s.price) : 'Por confirmar'}</td><td>${s.duration || 0} min</td>
     <td><div class="tbl-actions">
       <button class="mini-btn" title="Subir" ${i === 0 ? 'disabled' : ''} onclick="moveArr('services',${i},-1,renderServices)"><i class="fa-solid fa-arrow-up"></i></button>
       <button class="mini-btn" title="Bajar" ${i === arr.length - 1 ? 'disabled' : ''} onclick="moveArr('services',${i},1,renderServices)"><i class="fa-solid fa-arrow-down"></i></button>
@@ -6451,7 +6594,7 @@ function renderContent(c) {
           d,
           i,
           arr
-        ) => `<tr><td><img class="avatar-sm" src="${esc(d.img)}" alt=""> <b>${esc(d.name)}</b></td><td>${esc(d.spec)}</td><td>${esc(d.hours)}</td>
+        ) => `<tr><td><img class="avatar-sm" src="${esc(safeUrl(d.img) || avatarFor({ name: d.name }))}" alt=""> <b>${esc(d.name)}</b></td><td>${esc(d.spec)}</td><td>${esc(d.hours)}</td>
     <td><div class="tbl-actions">
       <button class="mini-btn" ${i === 0 ? 'disabled' : ''} onclick="moveArr('doctors',${i},-1,renderDoctors)"><i class="fa-solid fa-arrow-up"></i></button>
       <button class="mini-btn" ${i === arr.length - 1 ? 'disabled' : ''} onclick="moveArr('doctors',${i},1,renderDoctors)"><i class="fa-solid fa-arrow-down"></i></button>
@@ -6471,7 +6614,7 @@ function renderContent(c) {
           b,
           i,
           arr
-        ) => `<tr><td><b>${esc(b.title)}</b></td><td><img src="${esc(b.before)}" style="width:72px;height:46px;object-fit:cover;border-radius:8px;"></td><td><img src="${esc(b.after)}" style="width:72px;height:46px;object-fit:cover;border-radius:8px;"></td>
+        ) => `<tr><td><b>${esc(b.title)}</b></td><td><img src="${esc(safeUrl(b.before))}" style="width:72px;height:46px;object-fit:cover;border-radius:8px;"></td><td><img src="${esc(safeUrl(b.after))}" style="width:72px;height:46px;object-fit:cover;border-radius:8px;"></td>
     <td><div class="tbl-actions">
       <button class="mini-btn" ${i === 0 ? 'disabled' : ''} onclick="moveArr('beforeAfter',${i},-1,renderGallery)"><i class="fa-solid fa-arrow-up"></i></button>
       <button class="mini-btn" ${i === arr.length - 1 ? 'disabled' : ''} onclick="moveArr('beforeAfter',${i},1,renderGallery)"><i class="fa-solid fa-arrow-down"></i></button>
@@ -6484,7 +6627,7 @@ function renderContent(c) {
     <button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="editBA(null)"><i class="fa-solid fa-plus"></i> Agregar caso antes/después</button>
   </fieldset>
   <fieldset class="cfg"><legend>Galería de fotos (${DB.gallery.length})</legend>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">${DB.gallery.map((g, i, arr) => `<span style="position:relative; display:inline-block;"><img src="${esc(g)}" alt="Galería ${i + 1}" style="width:128px; height:88px; object-fit:cover; border-radius:10px;"><span style="position:absolute; top:4px; right:4px; display:flex; gap:3px;">${i > 0 ? `<button class="mini-btn" style="width:24px;height:24px;" onclick="moveArr('gallery',${i},-1,renderGallery)"><i class="fa-solid fa-arrow-left"></i></button>` : ''}${i < arr.length - 1 ? `<button class="mini-btn" style="width:24px;height:24px;" onclick="moveArr('gallery',${i},1,renderGallery)"><i class="fa-solid fa-arrow-right"></i></button>` : ''}<button class="mini-btn danger" style="width:24px;height:24px;" onclick="deleteGallery(${i})"><i class="fa-solid fa-trash"></i></button></span></span>`).join('')}</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">${DB.gallery.map((g, i, arr) => `<span style="position:relative; display:inline-block;"><img src="${esc(safeUrl(g))}" alt="Galería ${i + 1}" style="width:128px; height:88px; object-fit:cover; border-radius:10px;"><span style="position:absolute; top:4px; right:4px; display:flex; gap:3px;">${i > 0 ? `<button class="mini-btn" style="width:24px;height:24px;" onclick="moveArr('gallery',${i},-1,renderGallery)"><i class="fa-solid fa-arrow-left"></i></button>` : ''}${i < arr.length - 1 ? `<button class="mini-btn" style="width:24px;height:24px;" onclick="moveArr('gallery',${i},1,renderGallery)"><i class="fa-solid fa-arrow-right"></i></button>` : ''}<button class="mini-btn danger" style="width:24px;height:24px;" onclick="deleteGallery(${i})"><i class="fa-solid fa-trash"></i></button></span></span>`).join('')}</div>
     <div class="input-group" style="margin-top:14px;"><input class="input" id="gl_url" placeholder="URL de imagen"><button class="btn btn-ghost btn-sm" type="button" onclick="uploadToInput('gl_url')"><i class="fa-solid fa-upload"></i> Subir</button><button class="btn btn-primary btn-sm" onclick="addGallery()">Agregar</button></div>
   </fieldset>
   <fieldset class="cfg"><legend>Blog de consejos (${DB.blog.length})</legend>
@@ -6547,12 +6690,13 @@ function renderContent(c) {
 function editService(id) {
   const s = id
     ? DB.services.find((x) => x.id === id)
-    : { name: '', desc: '', icon: 'fa-tooth', img: '', price: 600, duration: 45, postCare: '' };
+    : { name: '', desc: '', icon: 'fa-tooth', img: '', price: null, duration: 45, postCare: '', bookable: true };
+  if (!s) return;
   openEditorModal(
     id ? 'Editar servicio' : 'Nuevo servicio',
     `
-    <div class="form-row"><div class="field"><label>Nombre *</label><input class="input" id="ed_name" value="${esc(s.name)}"></div><div class="field"><label>Precio ($)</label><input class="input" type="number" id="ed_price" value="${s.price}"></div></div>
-    <div class="form-row"><div class="field"><label>Duración (min)</label><input class="input" type="number" id="ed_dur" value="${s.duration}"></div><div class="field"><label>Ícono Font Awesome</label><input class="input" id="ed_icon" value="${esc(s.icon || 'fa-tooth')}"></div></div>
+    <div class="form-row"><div class="field"><label>Nombre *</label><input class="input" id="ed_name" value="${esc(s.name)}"></div><div class="field"><label>Precio ($)</label><input class="input" type="number" id="ed_price" min="0" value="${s.price ?? ''}" placeholder="Por confirmar"></div></div>
+    <div class="form-row"><div class="field"><label>Duración (min)</label><input class="input" type="number" id="ed_dur" min="0" value="${s.duration || 0}"></div><div class="field"><label>Ícono Font Awesome</label><input class="input" id="ed_icon" value="${esc(s.icon || 'fa-tooth')}"></div></div>
     <div class="field"><label>Imagen opcional (URL o subir)</label><div class="input-group"><input class="input" id="ed_img" value="${esc(s.img || '')}"><button class="btn btn-ghost btn-sm" type="button" onclick="uploadToInput('ed_img')"><i class="fa-solid fa-upload"></i></button></div></div>
     <div class="field"><label>Descripción</label><textarea class="textarea" id="ed_desc" rows="2">${esc(s.desc)}</textarea></div>
     <div class="field"><label>Instrucciones postratamiento</label><textarea class="textarea" id="ed_care" rows="2">${esc(s.postCare || '')}</textarea></div>`,
@@ -6562,14 +6706,16 @@ function editService(id) {
         toast('Ingresa el nombre del servicio.', 'warn');
         return false;
       }
+      const rawPrice = $('#ed_price').value.trim();
       const data = {
         name,
-        price: +$('#ed_price').value || 0,
-        duration: +$('#ed_dur').value || 45,
+        price: rawPrice === '' ? null : Math.max(0, +rawPrice || 0),
+        duration: Math.max(0, +$('#ed_dur').value || 0),
         icon: $('#ed_icon').value.trim() || 'fa-tooth',
-        img: $('#ed_img').value.trim(),
+        img: safeUrl($('#ed_img').value.trim()),
         desc: $('#ed_desc').value.trim(),
         postCare: $('#ed_care').value.trim(),
+        bookable: id ? s.bookable : true,
       };
       if (id) Object.assign(s, data);
       else DB.services.push({ id: uid(), ...data });
@@ -6623,7 +6769,7 @@ function editDoctor(id) {
       const data = {
         name,
         spec: $('#ed_spec').value.trim(),
-        img: $('#ed_img').value.trim() || 'https://i.pravatar.cc/600?img=8',
+        img: safeUrl($('#ed_img').value.trim()) || (DEMO_MODE ? 'https://i.pravatar.cc/600?img=8' : ''),
         hours: $('#ed_hours').value.trim() || autoHours,
         schedule: { wd, sat },
       };
@@ -6654,10 +6800,10 @@ function editBA(id) {
     <div class="field"><label>Foto DESPUÉS (URL o subir) *</label><div class="input-group"><input class="input" id="ed_after" value="${esc(b.after)}"><button class="btn btn-ghost btn-sm" type="button" onclick="uploadToInput('ed_after')"><i class="fa-solid fa-upload"></i></button></div></div>`,
     () => {
       const title = $('#ed_title').value.trim(),
-        before = $('#ed_before').value.trim(),
-        after = $('#ed_after').value.trim();
+        before = safeUrl($('#ed_before').value.trim()),
+        after = safeUrl($('#ed_after').value.trim());
       if (!title || !before || !after) {
-        toast('Completa título y ambas imágenes.', 'warn');
+        toast('Completa título y URLs de imagen válidas.', 'warn');
         return false;
       }
       if (id) Object.assign(b, { title, before, after });
@@ -6698,7 +6844,7 @@ function editBlog(id) {
       const data = {
         title,
         cat: $('#ed_cat').value.trim() || 'General',
-        img: $('#ed_img').value.trim(),
+        img: safeUrl($('#ed_img').value.trim()),
         date: dt,
         scheduled: dt,
         body: $('#ed_body').value.trim(),
@@ -6865,8 +7011,12 @@ function deleteConvenio(i) {
   renderAdmin('content');
 }
 function addGallery() {
-  const u = $('#gl_url').value.trim();
-  if (!u) return;
+  const raw = $('#gl_url').value.trim();
+  const u = safeUrl(raw);
+  if (!u) {
+    if (raw) toast('URL de imagen no válida.', 'warn');
+    return;
+  }
   DB.gallery.push(u);
   saveDB();
   renderGallery();
@@ -6991,6 +7141,7 @@ $('#importInput').addEventListener('change', (e) => {
     }
   };
   r.readAsText(f);
+  e.target.value = '';
 });
 function factoryReset() {
   confirmAction(
@@ -7037,7 +7188,7 @@ function renderSettings(c) {
       <div class="field"><label>Días no laborables / vacaciones (AAAA-MM-DD, separados por coma)</label><input class="input" id="gs_holidays" value="${esc(s.holidays.join(', '))}" placeholder="2026-12-25, 2027-01-01"></div>
       <div class="field"><label>Servicios disponibles para agendar en línea</label>
         <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow:auto; border:1px solid var(--border); border-radius:10px; padding:10px;">
-          ${DB.services.map((sv) => `<label class="check"><input type="checkbox" data-bookable="${sv.id}" ${sv.bookable !== false ? 'checked' : ''}> <span>${esc(sv.name)} (${money(sv.price)})</span></label>`).join('')}
+          ${DB.services.map((sv) => `<label class="check"><input type="checkbox" data-bookable="${sv.id}" ${sv.bookable !== false ? 'checked' : ''}> <span>${esc(sv.name)} (${Number(sv.price) > 0 ? money(sv.price) : 'Precio por confirmar'})</span></label>`).join('')}
         </div>
       </div>
       <button class="btn btn-primary btn-sm" onclick="saveHoursSettings()"><i class="fa-solid fa-floppy-disk"></i> Guardar horarios y servicios</button>
@@ -7063,9 +7214,9 @@ function saveGenSettings() {
 }
 function saveSecuritySettings() {
   const s = DB.settings.security;
-  s.maxAttempts = +$('#gs_attempts').value || 5;
-  s.lockMinutes = +$('#gs_lock').value || 5;
-  s.inactivity = +$('#gs_inact').value || 30;
+  s.maxAttempts = Math.max(1, +$('#gs_attempts').value || 5);
+  s.lockMinutes = Math.max(1, +$('#gs_lock').value || 5);
+  s.inactivity = Math.max(1, +$('#gs_inact').value || 30);
   s.twoFactor = $('#gs_2fa').value === '1';
   saveDB();
   toast('Seguridad actualizada.', 'success');
@@ -7075,6 +7226,10 @@ function saveHoursSettings() {
   for (let i = 0; i < 7; i++) {
     const o = $('#wh_' + i + '_o').value,
       cl = $('#wh_' + i + '_c').value;
+    if (o && cl && cl <= o) {
+      toast('La hora de cierre debe ser posterior a la apertura.', 'error');
+      return;
+    }
     s.workHours[i] = o && cl ? [o, cl] : null;
   }
   s.blockMinutes = Math.max(15, +$('#gs_block').value || 60);
@@ -7092,6 +7247,10 @@ function saveHoursSettings() {
   toast('Horarios, capacidad y servicios actualizados.', 'success');
 }
 async function changeAdminPass() {
+  if (!passwordCryptoAvailable()) {
+    toast('El cambio de contraseña requiere HTTPS o localhost.', 'error');
+    return;
+  }
   const np = $('#gs_newpass').value;
   if (pwStrength(np) < 3) {
     toast('La contraseña debe ser más fuerte.', 'error');
@@ -7099,6 +7258,7 @@ async function changeAdminPass() {
   }
   await setUserPassword(currentUser, np);
   saveDB();
+  $('#gs_newpass').value = '';
   toast('Contraseña actualizada.', 'success');
 }
 
@@ -7116,44 +7276,62 @@ async function changeAdminPass() {
 /* ---------- Inicialización ---------- */
 (async function initializeApp() {
   if (window.DATA_BACKEND === 'supabase') {
+    DB = seedProductionDB();
+    ensureDBDefaults();
+    clearSession();
     currentUser = null;
     try {
       const publicData = await window.dataSupabase.loadPublicSiteData();
       if (publicData.site) {
         const remote = publicData.site;
         const settings = DB.settings;
+        const remoteHero = remote.hero || {};
+        const remoteLegal = remote.legal || {};
+        const remotePublicData = remote.publicData || {};
+        const remoteTheme = remote.theme || {};
         Object.assign(settings, {
-          name: remote.name,
-          logo: remote.logo,
-          favicon: remote.favicon,
-          phone: remote.phone,
-          whatsapp: remote.whatsapp,
-          email: remote.email,
-          address: remote.address,
-          mapUrl: remote.mapUrl,
-          footerAbout: remote.footerAbout,
-          hoursText: remote.hoursText,
-          hero: { ...settings.hero, ...remote.hero },
+          name: remote.name || settings.name,
+          logo: remote.logo || '',
+          favicon: remote.favicon || '',
+          phone: remote.phone || '',
+          whatsapp: remote.whatsapp || '',
+          email: remote.email || '',
+          address: remote.address || '',
+          mapUrl: remote.mapUrl || '',
+          footerAbout: remote.footerAbout || '',
+          hoursText: remote.hoursText || settings.hoursText,
+          hero: {
+            ...settings.hero,
+            ...(remoteHero.title ? { title: remoteHero.title } : {}),
+            ...(remoteHero.subtitle ? { subtitle: remoteHero.subtitle } : {}),
+            img: remoteHero.img || '',
+            ...(remoteHero.btn1 ? { btn1: remoteHero.btn1 } : {}),
+            ...(remoteHero.btn2 ? { btn2: remoteHero.btn2 } : {}),
+          },
           sections: { ...settings.sections, ...remote.sections },
           sectionTexts: { ...settings.sectionTexts, ...remote.sectionTexts },
-          counters: remote.counters,
+          counters: Array.isArray(remote.counters) ? remote.counters : settings.counters,
           social: { ...settings.social, ...remote.social },
           seo: { ...settings.seo, ...remote.seo },
-          legal: { ...settings.legal, ...remote.legal },
+          legal: {
+            privacy: remoteLegal.privacy ?? settings.legal.privacy,
+            terms: remoteLegal.terms ?? settings.legal.terms,
+            reviewed: remoteLegal.reviewed === true,
+          },
         });
         Object.assign(settings, {
-          about: remote.publicData.about ?? settings.about,
+          about: remotePublicData.about ?? settings.about,
           aboutImg: remote.aboutImg || settings.aboutImg,
-          heroCards: remote.publicData.heroCards ?? settings.heroCards,
-          whyItems: remote.publicData.whyItems ?? settings.whyItems,
+          heroCards: Array.isArray(remotePublicData.heroCards) ? remotePublicData.heroCards : settings.heroCards,
+          whyItems: Array.isArray(remotePublicData.whyItems) ? remotePublicData.whyItems : settings.whyItems,
         });
-        if (remote.theme.colors) settings.colors = { ...settings.colors, ...remote.theme.colors };
-        if (remote.theme.fonts) settings.fonts = { ...settings.fonts, ...remote.theme.fonts };
-        if (remote.theme.radius != null) settings.radius = remote.theme.radius;
-        if (remote.theme.container != null) settings.container = remote.theme.container;
+        if (remoteTheme.colors) settings.colors = { ...settings.colors, ...remoteTheme.colors };
+        if (remoteTheme.fonts) settings.fonts = { ...settings.fonts, ...remoteTheme.fonts };
+        if (remoteTheme.radius !== null && remoteTheme.radius !== undefined) settings.radius = remoteTheme.radius;
+        if (remoteTheme.container !== null && remoteTheme.container !== undefined) settings.container = remoteTheme.container;
       }
-      DB.services = publicData.services;
-      DB.blog = publicData.blog;
+      DB.services = Array.isArray(publicData.services) ? publicData.services : [];
+      DB.blog = Array.isArray(publicData.blog) ? publicData.blog : [];
     } catch (error) {
       console.error('No se pudo cargar el contenido público de Supabase:', error);
       toast('No se pudo conectar con Supabase. Revisa la URL, la clave y las políticas de lectura.', 'error');

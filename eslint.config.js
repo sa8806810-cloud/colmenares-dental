@@ -7,21 +7,16 @@ const rules = {
 
 export default [
   {
-    ignores: [
-      'js/admin.js',
-      'js/appointments.js',
-      'js/auth.js',
-      'js/clinic.js',
-      'js/config.js',
-      'js/main.js',
-      'js/moderator.js',
-      'js/patient.js',
-      'js/public.js',
-      'js/pwa.js',
-      'js/settings.js',
-      'js/storage.js',
-      'js/utils.js',
-    ],
+    files: ['js/config.js', 'js/data-supabase.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+      },
+    },
+    rules,
   },
   {
     files: ['js/app.js'],
