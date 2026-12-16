@@ -123,13 +123,15 @@ document.addEventListener('keydown', (e) => {
 const DB_KEY = 'cds_db_v1';
 const SCHEMA_KEY = 'cds_schema_version';
 const SCHEMA_VERSION = 2;
-const DEMO_PASSWORDS = DEMO_MODE ? {
-  'admin@colmenares.com': 'Admin123!',
-  'moderador@colmenares.com': 'Mod123!',
-  'paciente@demo.com': 'Demo123!',
-  'roberto@mail.com': 'Demo123!',
-  'fer@mail.com': 'Demo123!',
-} : {};
+const DEMO_PASSWORDS = DEMO_MODE
+  ? {
+      'admin@colmenares.com': 'Admin123!',
+      'moderador@colmenares.com': 'Mod123!',
+      'paciente@demo.com': 'Demo123!',
+      'roberto@mail.com': 'Demo123!',
+      'fer@mail.com': 'Demo123!',
+    }
+  : {};
 const DEFAULT_COVERS = [
   'https://images.unsplash.com/photo-1629909615184-74f495363b67?auto=format&fit=crop&w=1600&q=80',
   'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1600&q=80',
@@ -860,8 +862,15 @@ function seedDB() {
 }
 function seedProductionDB() {
   const services = [
-    'Limpieza dental', 'Blanqueamiento dental', 'Ortodoncia', 'Resinas y caries', 'Endodoncia',
-    'Extracciones', 'Implantes dentales', 'Odontopediatría', 'Urgencias dentales',
+    'Limpieza dental',
+    'Blanqueamiento dental',
+    'Ortodoncia',
+    'Resinas y caries',
+    'Endodoncia',
+    'Extracciones',
+    'Implantes dentales',
+    'Odontopediatría',
+    'Urgencias dentales',
   ].map((name, index) => ({
     id: `service_${index + 1}`,
     name,
@@ -874,21 +883,85 @@ function seedProductionDB() {
   }));
   return {
     demoSeed: false,
-    users: [], services, doctors: [], reviews: [], posts: [], comments: [], appointments: [], blog: [], faqs: [],
-    promos: [], convenios: [], coupons: [], inventory: [], gallery: [], messages: [], logs: [], notifications: [],
-    photos: [], payments: [], records: {}, waitlist: [], reports: [], bannedWords: [], beforeAfter: [], chatbotRules: [],
+    users: [],
+    services,
+    doctors: [],
+    reviews: [],
+    posts: [],
+    comments: [],
+    appointments: [],
+    blog: [],
+    faqs: [],
+    promos: [],
+    convenios: [],
+    coupons: [],
+    inventory: [],
+    gallery: [],
+    messages: [],
+    logs: [],
+    notifications: [],
+    photos: [],
+    payments: [],
+    records: {},
+    waitlist: [],
+    reports: [],
+    bannedWords: [],
+    beforeAfter: [],
+    chatbotRules: [],
     settings: {
-      name: 'Nombre del consultorio', logo: '', favicon: '', phone: '', whatsapp: '', address: '', email: '', mapUrl: '',
-      footerAbout: '', hoursText: 'Horario por configurar',
+      name: 'Nombre del consultorio',
+      logo: '',
+      favicon: '',
+      phone: '',
+      whatsapp: '',
+      address: '',
+      email: '',
+      mapUrl: '',
+      footerAbout: '',
+      hoursText: 'Horario por configurar',
       workHours: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null },
-      holidays: [], blockMinutes: 60, maxPerHour: 1,
+      holidays: [],
+      blockMinutes: 60,
+      maxPerHour: 1,
       colors: { primary: '#0F8B8D', secondary: '#0B6E70', accent: '#FF8A65', bg: '#ffffff', text: '#16323a' },
       fonts: { title: 'Poppins', body: 'Inter', size: 16 },
-      hero: { title: 'Atención dental para tu bienestar', subtitle: 'Personaliza este mensaje con la información de tu consultorio.', img: '', btn1: 'Agendar cita', btn2: 'Llamar' },
-      heroCards: [{ title: '', sub: '' }, { title: '', sub: '' }, { title: '', sub: '' }],
-      about: '', aboutImg: '',
-      modules: { chatbot: false, triage: false, cotizador: false, blog: true, referidos: false, waitlist: false, pwa: true, inventario: true, pagos: true, odontograma: true },
-      sections: { servicios: true, nosotros: true, galeria: true, testimonios: true, promos: true, blog: true, cotizador: false, faq: true, contacto: true },
+      hero: {
+        title: 'Atención dental para tu bienestar',
+        subtitle: 'Personaliza este mensaje con la información de tu consultorio.',
+        img: '',
+        btn1: 'Agendar cita',
+        btn2: 'Llamar',
+      },
+      heroCards: [
+        { title: '', sub: '' },
+        { title: '', sub: '' },
+        { title: '', sub: '' },
+      ],
+      about: '',
+      aboutImg: '',
+      modules: {
+        chatbot: false,
+        triage: false,
+        cotizador: false,
+        blog: true,
+        referidos: false,
+        waitlist: false,
+        pwa: true,
+        inventario: true,
+        pagos: true,
+        odontograma: true,
+      },
+      sections: {
+        servicios: true,
+        nosotros: true,
+        galeria: true,
+        testimonios: true,
+        promos: true,
+        blog: true,
+        cotizador: false,
+        faq: true,
+        contacto: true,
+      },
       sectionTexts: {
         servicios: { title: 'Servicios', sub: '' },
         porque: { title: 'Por qué elegir el consultorio', sub: '' },
@@ -904,17 +977,37 @@ function seedProductionDB() {
       counters: Array.from({ length: 4 }, () => ({ val: 0, label: '' })),
       whyItems: Array.from({ length: 4 }, () => ({ icon: 'fa-star', title: '', desc: '' })),
       security: { maxAttempts: 5, lockMinutes: 5, inactivity: 30, sessionHours: 12, twoFactor: false },
-      registrationOpen: true, maintenance: false, moderationRequired: true, customCss: '', radius: 16, shadows: true,
-      animations: true, container: 1200, darkDefault: false,
+      registrationOpen: true,
+      maintenance: false,
+      moderationRequired: true,
+      customCss: '',
+      radius: 16,
+      shadows: true,
+      animations: true,
+      container: 1200,
+      darkDefault: false,
       seo: { title: 'Consultorio dental', desc: '', keywords: '', og: '' },
       banner: { active: false, text: '', start: '', end: '', color: '#0F8B8D' },
       social: { facebook: '', instagram: '', tiktok: '', youtube: '' },
       legal: {
-        privacy: 'AVISO DE PRIVACIDAD — PLANTILLA DE EJEMPLO\n\nCompleta la identidad del responsable, domicilio, finalidades, datos recabados, transferencias, medios para ejercer derechos y datos de contacto antes de publicar.',
-        terms: 'TÉRMINOS Y CONDICIONES — PLANTILLA DE EJEMPLO\n\nCompleta las condiciones de citas, pagos, cancelaciones, servicios y responsabilidades aplicables antes de publicar.',
+        privacy:
+          'AVISO DE PRIVACIDAD — PLANTILLA DE EJEMPLO\n\nCompleta la identidad del responsable, domicilio, finalidades, datos recabados, transferencias, medios para ejercer derechos y datos de contacto antes de publicar.',
+        terms:
+          'TÉRMINOS Y CONDICIONES — PLANTILLA DE EJEMPLO\n\nCompleta las condiciones de citas, pagos, cancelaciones, servicios y responsabilidades aplicables antes de publicar.',
         reviewed: false,
       },
-      profile: { wall: true, posts: true, photos: true, comments: true, publicProfiles: true, maxImgKB: 500, presetCovers: [], presetAvatars: [], customBadges: [], extraMedicalFields: [] },
+      profile: {
+        wall: true,
+        posts: true,
+        photos: true,
+        comments: true,
+        publicProfiles: true,
+        maxImgKB: 500,
+        presetCovers: [],
+        presetAvatars: [],
+        customBadges: [],
+        extraMedicalFields: [],
+      },
       referral: { reward: '' },
     },
   };
@@ -959,7 +1052,9 @@ try {
   if (raw) {
     const parsed = JSON.parse(raw);
     if (!validateDatabaseShape(parsed)) throw new Error('Estructura de datos inválida');
-    const legacyDemo = parsed.demoSeed === true || parsed.users.some((user) => ['u_admin', 'u_mod', 'u_pac', 'u_pac2', 'u_pac3'].includes(user.id));
+    const legacyDemo =
+      parsed.demoSeed === true ||
+      parsed.users.some((user) => ['u_admin', 'u_mod', 'u_pac', 'u_pac2', 'u_pac3'].includes(user.id));
     if (!DEMO_MODE && legacyDemo) {
       DB = seedDB();
       localStorage.removeItem('cds_session');
@@ -985,50 +1080,55 @@ localStorage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION));
 function ensureDBDefaults() {
   const s = DB.settings || {};
   if (!Array.isArray(DB.beforeAfter)) {
-    DB.beforeAfter = DEMO_MODE ? [
-      {
-        id: 'ba1',
-        title: 'Blanqueamiento profesional',
-        before: 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=1400&q=80',
-        after: 'https://images.unsplash.com/photo-1541823709867-1b206113eafd?auto=format&fit=crop&w=1400&q=80',
-      },
-      {
-        id: 'ba2',
-        title: 'Diseño de sonrisa',
-        before: 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1400&q=80',
-        after: 'https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1400&q=80',
-      },
-      {
-        id: 'ba3',
-        title: 'Limpieza y pulido dental',
-        before: 'https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=1400&q=80',
-        after: 'https://images.unsplash.com/photo-1541823709867-1b206113eafd?auto=format&fit=crop&w=1400&q=80',
-      },
-    ] : [];
+    DB.beforeAfter = DEMO_MODE
+      ? [
+          {
+            id: 'ba1',
+            title: 'Blanqueamiento profesional',
+            before: 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=1400&q=80',
+            after: 'https://images.unsplash.com/photo-1541823709867-1b206113eafd?auto=format&fit=crop&w=1400&q=80',
+          },
+          {
+            id: 'ba2',
+            title: 'Diseño de sonrisa',
+            before: 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1400&q=80',
+            after: 'https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1400&q=80',
+          },
+          {
+            id: 'ba3',
+            title: 'Limpieza y pulido dental',
+            before: 'https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=1400&q=80',
+            after: 'https://images.unsplash.com/photo-1541823709867-1b206113eafd?auto=format&fit=crop&w=1400&q=80',
+          },
+        ]
+      : [];
   }
   if (!Array.isArray(DB.chatbotRules)) {
-    DB.chatbotRules = DEMO_MODE ? [
-      {
-        id: 'cr1',
-        keywords: 'pago tarjeta meses transferencia efectivo',
-        reply:
-          'Aceptamos efectivo, tarjeta de débito/crédito y transferencia bancaria. En ortodoncia e implantes contamos con planes de pago mensuales.',
-        bookBtn: false,
-      },
-      {
-        id: 'cr2',
-        keywords: 'estacionamiento llegar direccion pajacuaran',
-        reply: 'Estamos en Allende 150, Col. 2 de Abril, Pajacuarán, Michoacán, a pocos minutos de la plaza principal.',
-        bookBtn: false,
-      },
-      {
-        id: 'cr3',
-        keywords: 'promocion promo descuento cupon',
-        reply:
-          'Puedes usar el cupón SONRISA10 para un 10% de descuento o revisar nuestras ofertas vigentes en la sección de Promociones.',
-        bookBtn: true,
-      },
-    ] : [];
+    DB.chatbotRules = DEMO_MODE
+      ? [
+          {
+            id: 'cr1',
+            keywords: 'pago tarjeta meses transferencia efectivo',
+            reply:
+              'Aceptamos efectivo, tarjeta de débito/crédito y transferencia bancaria. En ortodoncia e implantes contamos con planes de pago mensuales.',
+            bookBtn: false,
+          },
+          {
+            id: 'cr2',
+            keywords: 'estacionamiento llegar direccion pajacuaran',
+            reply:
+              'Estamos en Allende 150, Col. 2 de Abril, Pajacuarán, Michoacán, a pocos minutos de la plaza principal.',
+            bookBtn: false,
+          },
+          {
+            id: 'cr3',
+            keywords: 'promocion promo descuento cupon',
+            reply:
+              'Puedes usar el cupón SONRISA10 para un 10% de descuento o revisar nuestras ofertas vigentes en la sección de Promociones.',
+            bookBtn: true,
+          },
+        ]
+      : [];
   }
   if (s.logo === undefined) s.logo = '';
   if (s.favicon === undefined) s.favicon = '';
@@ -1038,70 +1138,80 @@ function ensureDBDefaults() {
   if (!s.sections) s.sections = {};
   if (s.sections.porque === undefined) s.sections.porque = true;
   if (!Array.isArray(s.counters)) {
-    s.counters = DEMO_MODE ? [
-      { val: 12, label: 'Años de trayectoria' },
-      { val: 2500, label: 'Pacientes felices' },
-      { val: 8500, label: 'Tratamientos realizados' },
-      { val: 15, label: 'Convenios activos' },
-    ] : Array.from({ length: 4 }, () => ({ val: 0, label: '' }));
+    s.counters = DEMO_MODE
+      ? [
+          { val: 12, label: 'Años de trayectoria' },
+          { val: 2500, label: 'Pacientes felices' },
+          { val: 8500, label: 'Tratamientos realizados' },
+          { val: 15, label: 'Convenios activos' },
+        ]
+      : Array.from({ length: 4 }, () => ({ val: 0, label: '' }));
   }
   if (!Array.isArray(s.whyItems)) {
-    s.whyItems = DEMO_MODE ? [
-      { icon: 'fa-user-doctor', title: 'Equipo experto', desc: 'Doctores con especialidad y actualización constante.' },
-      {
-        icon: 'fa-hand-holding-dollar',
-        title: 'Precios justos',
-        desc: 'Planes de pago y convenios para que nadie se quede sin atención.',
-      },
-      {
-        icon: 'fa-screwdriver-wrench',
-        title: 'Tecnología moderna',
-        desc: 'Equipo de última generación para tratamientos precisos.',
-      },
-      {
-        icon: 'fa-kit-medical',
-        title: 'Urgencias el mismo día',
-        desc: '¿Dolor intenso? Te atendemos hoy mismo, sin cita previa.',
-      },
-    ] : Array.from({ length: 4 }, () => ({ icon: 'fa-star', title: '', desc: '' }));
+    s.whyItems = DEMO_MODE
+      ? [
+          {
+            icon: 'fa-user-doctor',
+            title: 'Equipo experto',
+            desc: 'Doctores con especialidad y actualización constante.',
+          },
+          {
+            icon: 'fa-hand-holding-dollar',
+            title: 'Precios justos',
+            desc: 'Planes de pago y convenios para que nadie se quede sin atención.',
+          },
+          {
+            icon: 'fa-screwdriver-wrench',
+            title: 'Tecnología moderna',
+            desc: 'Equipo de última generación para tratamientos precisos.',
+          },
+          {
+            icon: 'fa-kit-medical',
+            title: 'Urgencias el mismo día',
+            desc: '¿Dolor intenso? Te atendemos hoy mismo, sin cita previa.',
+          },
+        ]
+      : Array.from({ length: 4 }, () => ({ icon: 'fa-star', title: '', desc: '' }));
   }
   if (!s.sectionTexts) {
-    s.sectionTexts = DEMO_MODE ? {
-      servicios: {
-        title: 'Cuidado completo para tu sonrisa',
-        sub: 'Tratamientos preventivos, estéticos y de rehabilitación con materiales de primera calidad.',
-      },
-      porque: { title: 'La confianza que tu familia busca', sub: '' },
-      nosotros: { title: 'Un consultorio que se siente como casa', sub: '' },
-      galeria: {
-        title: 'Antes y después',
-        sub: 'Desliza el control para ver la transformación de nuestros pacientes. Resultados reales, sonrisas reales.',
-      },
-      testimonios: {
-        title: 'Lo que dicen nuestros pacientes',
-        sub: 'Reseñas reales de pacientes atendidos en el consultorio.',
-      },
-      promos: {
-        title: 'Ofertas vigentes para ti',
-        sub: 'Aprovecha nuestros cupones y convenios con empresas y escuelas de la región.',
-      },
-      blog: { title: 'Consejos de salud dental', sub: 'Información útil para cuidar tu sonrisa todos los días.' },
-      faq: { title: 'Resolvemos tus dudas', sub: '' },
-      contacto: {
-        title: 'Visítanos o escríbenos',
-        sub: 'Estamos en el corazón de Pajacuarán. Agenda por teléfono, WhatsApp o desde esta página.',
-      },
-    } : {
-      servicios: { title: 'Servicios', sub: '' },
-      porque: { title: 'Nuestro consultorio', sub: '' },
-      nosotros: { title: 'Nosotros', sub: '' },
-      galeria: { title: 'Galería', sub: '' },
-      testimonios: { title: 'Testimonios', sub: '' },
-      promos: { title: 'Promociones', sub: '' },
-      blog: { title: 'Blog', sub: '' },
-      faq: { title: 'Preguntas frecuentes', sub: '' },
-      contacto: { title: 'Contacto', sub: '' },
-    };
+    s.sectionTexts = DEMO_MODE
+      ? {
+          servicios: {
+            title: 'Cuidado completo para tu sonrisa',
+            sub: 'Tratamientos preventivos, estéticos y de rehabilitación con materiales de primera calidad.',
+          },
+          porque: { title: 'La confianza que tu familia busca', sub: '' },
+          nosotros: { title: 'Un consultorio que se siente como casa', sub: '' },
+          galeria: {
+            title: 'Antes y después',
+            sub: 'Desliza el control para ver la transformación de nuestros pacientes. Resultados reales, sonrisas reales.',
+          },
+          testimonios: {
+            title: 'Lo que dicen nuestros pacientes',
+            sub: 'Reseñas reales de pacientes atendidos en el consultorio.',
+          },
+          promos: {
+            title: 'Ofertas vigentes para ti',
+            sub: 'Aprovecha nuestros cupones y convenios con empresas y escuelas de la región.',
+          },
+          blog: { title: 'Consejos de salud dental', sub: 'Información útil para cuidar tu sonrisa todos los días.' },
+          faq: { title: 'Resolvemos tus dudas', sub: '' },
+          contacto: {
+            title: 'Visítanos o escríbenos',
+            sub: 'Estamos en el corazón de Pajacuarán. Agenda por teléfono, WhatsApp o desde esta página.',
+          },
+        }
+      : {
+          servicios: { title: 'Servicios', sub: '' },
+          porque: { title: 'Nuestro consultorio', sub: '' },
+          nosotros: { title: 'Nosotros', sub: '' },
+          galeria: { title: 'Galería', sub: '' },
+          testimonios: { title: 'Testimonios', sub: '' },
+          promos: { title: 'Promociones', sub: '' },
+          blog: { title: 'Blog', sub: '' },
+          faq: { title: 'Preguntas frecuentes', sub: '' },
+          contacto: { title: 'Contacto', sub: '' },
+        };
   }
   if (!s.profile)
     s.profile = { wall: true, posts: true, photos: true, comments: true, publicProfiles: true, maxImgKB: 500 };
@@ -1111,7 +1221,8 @@ function ensureDBDefaults() {
   if (!Array.isArray(s.profile.extraMedicalFields)) s.profile.extraMedicalFields = [];
   if (!s.legal) s.legal = {};
   if (s.legal.reviewed === undefined) s.legal.reviewed = false;
-  if (!Array.isArray(s.heroCards)) s.heroCards = DEMO_MODE ? undefined : Array.from({ length: 3 }, () => ({ title: '', sub: '' }));
+  if (!Array.isArray(s.heroCards))
+    s.heroCards = DEMO_MODE ? undefined : Array.from({ length: 3 }, () => ({ title: '', sub: '' }));
   if (!s.maxPerHour || s.maxPerHour < 1) s.maxPerHour = 1;
   if (!s.security) s.security = { maxAttempts: 5, lockMinutes: 5, inactivity: 30, sessionHours: 12, twoFactor: false };
   if (!s.security.sessionHours) s.security.sessionHours = 12;
@@ -1432,7 +1543,9 @@ function applySettings() {
   $('#logoName').textContent = s.name;
   $('#logoNameF').textContent = s.name;
   $('#footerName').textContent = s.name;
-  $$('#modSidebar .logo b, #adminSidebar .logo b').forEach((name) => { name.textContent = s.name; });
+  $$('#modSidebar .logo b, #adminSidebar .logo b').forEach((name) => {
+    name.textContent = s.name;
+  });
   if ($('#footerAbout')) $('#footerAbout').textContent = s.footerAbout || '';
   $('#heroTitle').innerHTML = esc(s.hero.title).replace(/lo mejor/i, '<span class="hl">lo mejor</span>');
   $('#heroSubtitle').textContent = s.hero.subtitle;
@@ -1468,11 +1581,15 @@ function applySettings() {
   $('#btnWhatsApp').hidden = !waUrl;
   $('#btnWhatsApp').href = waUrl || '#contacto';
   $('#waFloat').style.display = waUrl ? '' : 'none';
-  if (waUrl) $('#waFloat').href = `${waUrl}?text=${encodeURIComponent('Hola, quiero información sobre una cita dental')}`;
+  if (waUrl)
+    $('#waFloat').href = `${waUrl}?text=${encodeURIComponent('Hola, quiero información sobre una cita dental')}`;
   const phoneUrl = s.phone ? `tel:${String(s.phone).replace(/[^\d+]/g, '')}` : '';
   $('#btnHeroCall').hidden = !phoneUrl;
   $('#btnHeroCall').href = phoneUrl || '#contacto';
-  if ($('#btnContactCall')) { $('#btnContactCall').hidden = !phoneUrl; $('#btnContactCall').href = phoneUrl || '#contacto'; }
+  if ($('#btnContactCall')) {
+    $('#btnContactCall').hidden = !phoneUrl;
+    $('#btnContactCall').href = phoneUrl || '#contacto';
+  }
   const soc = $('#footerSocial').children;
   ['facebook', 'instagram', 'tiktok', 'youtube'].forEach((k, i) => {
     if (soc[i]) soc[i].href = safeUrl(s.social[k], '#');
@@ -1488,19 +1605,22 @@ function applySettings() {
   });
   // Por qué elegirnos
   if ($('#whyGrid') && Array.isArray(s.whyItems)) {
-    $('#whyGrid').innerHTML = s.whyItems.filter((item) => item.title || item.desc)
-      .map(
-        (w) =>
-          `<div class="card why-card reveal revealed"><span class="sv-ic" style="width:60px;height:60px;border-radius:18px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 16px;"><i class="fa-solid ${esc(w.icon || 'fa-star')}"></i></span><h3>${esc(w.title)}</h3><p style="color:var(--muted);font-size:.92rem;">${esc(w.desc)}</p></div>`
-      )
-      .join('') || '<div class="empty" style="grid-column:1/-1;">Información del consultorio por configurar.</div>';
+    $('#whyGrid').innerHTML =
+      s.whyItems
+        .filter((item) => item.title || item.desc)
+        .map(
+          (w) =>
+            `<div class="card why-card reveal revealed"><span class="sv-ic" style="width:60px;height:60px;border-radius:18px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 16px;"><i class="fa-solid ${esc(w.icon || 'fa-star')}"></i></span><h3>${esc(w.title)}</h3><p style="color:var(--muted);font-size:.92rem;">${esc(w.desc)}</p></div>`
+        )
+        .join('') || '<div class="empty" style="grid-column:1/-1;">Información del consultorio por configurar.</div>';
   }
   // Contadores de Nosotros
   if ($('#aboutCounters') && Array.isArray(s.counters)) {
     $('#aboutCounters').innerHTML = s.counters
-      .map(
-        (ct) =>
-          +ct.val > 0 && ct.label ? `<div class="counter"><b data-count="${+ct.val}">${(+ct.val).toLocaleString('es-MX')}</b><span>${esc(ct.label)}</span></div>` : ''
+      .map((ct) =>
+        +ct.val > 0 && ct.label
+          ? `<div class="counter"><b data-count="${+ct.val}">${(+ct.val).toLocaleString('es-MX')}</b><span>${esc(ct.label)}</span></div>`
+          : ''
       )
       .join('');
   }
@@ -1545,7 +1665,10 @@ function applySettings() {
   ];
   document.querySelectorAll('.float-card').forEach((el, i) => {
     const c = hc[i];
-    if (!c || (!c.title && !c.sub)) { el.style.display = 'none'; return; }
+    if (!c || (!c.title && !c.sub)) {
+      el.style.display = 'none';
+      return;
+    }
     el.style.display = '';
     const b = el.querySelector('b'),
       sub = b ? b.nextElementSibling : null;
@@ -1619,12 +1742,11 @@ function renderServices() {
   const contactTel = String(DB.settings.phone || DB.settings.whatsapp || '').replace(/[^\d+]/g, '');
   $('#servicesGrid').innerHTML =
     DB.services
-      .map(
-        (s) => {
-          const imgSrc = safeUrl(s.img);
-          const consultHref = contactTel ? `tel:${esc(contactTel)}` : '#contacto';
-          const consultLabel = contactTel ? 'Consultar por teléfono' : 'Consultar información';
-          return `
+      .map((s) => {
+        const imgSrc = safeUrl(s.img);
+        const consultHref = contactTel ? `tel:${esc(contactTel)}` : '#contacto';
+        const consultLabel = contactTel ? 'Consultar por teléfono' : 'Consultar información';
+        return `
     <article class="card service-card reveal">
       ${imgSrc ? `<img class="sv-thumb" src="${esc(imgSrc)}" alt="${esc(s.name)}" loading="lazy">` : ''}
       <span class="sv-ic"><i class="fa-solid ${esc(s.icon || 'fa-tooth')}"></i></span>
@@ -1636,22 +1758,22 @@ function renderServices() {
           : `<button class="btn btn-outline btn-sm btn-block" onclick="openAppt('${esc(s.id)}')"><i class="fa-solid fa-calendar-plus"></i> Agendar</button>`
       }
     </article>`;
-        }
-      )
+      })
       .join('') || `<div class="empty"><i class="fa-solid fa-tooth"></i>No hay servicios disponibles.</div>`;
   observeReveals();
 }
 function renderDoctors() {
-  $('#doctorsGrid').innerHTML = DB.doctors
-    .map(
-      (d) => `
+  $('#doctorsGrid').innerHTML =
+    DB.doctors
+      .map(
+        (d) => `
     <article class="card doctor-card reveal">
       <img src="${esc(safeUrl(d.img) || avatarFor({ name: d.name }))}" alt="${esc(d.name)}" loading="lazy">
       <div class="dc-body"><span class="spec">${esc(d.spec)}</span><h3 style="margin:6px 0 4px;">${esc(d.name)}</h3>
       <p style="color:var(--muted); font-size:.85rem; margin:0;"><i class="fa-regular fa-clock"></i> ${esc(d.hours)}</p></div>
     </article>`
-    )
-    .join('') || '<div class="empty" style="grid-column:1/-1;">El equipo del consultorio se publicará aquí.</div>';
+      )
+      .join('') || '<div class="empty" style="grid-column:1/-1;">El equipo del consultorio se publicará aquí.</div>';
   observeReveals();
 }
 let testiIdx = 0,
@@ -1792,13 +1914,14 @@ function openBlog(id) {
   openModal('blogModal');
 }
 function renderFaqs() {
-  $('#faqList').innerHTML = DB.faqs
-    .map(
-      (f) => `
+  $('#faqList').innerHTML =
+    DB.faqs
+      .map(
+        (f) => `
     <div class="faq-item"><button class="faq-q" aria-expanded="false">${esc(f.q)} <i class="fa-solid fa-chevron-down"></i></button>
     <div class="faq-a"><div>${esc(f.a)}</div></div></div>`
-    )
-    .join('') || '<div class="empty">Próximamente se publicarán respuestas a preguntas frecuentes.</div>';
+      )
+      .join('') || '<div class="empty">Próximamente se publicarán respuestas a preguntas frecuentes.</div>';
   $$('#faqList .faq-q').forEach((btn) =>
     btn.addEventListener('click', () => {
       const item = btn.parentElement,
@@ -1851,12 +1974,13 @@ function renderGallery() {
       $('#baAfter').src = safeUrl(list[activeBA].after);
     }
   }
-  $('#galleryGrid').innerHTML = DB.gallery
-    .map(
-      (g, i) =>
-        `<img src="${esc(safeUrl(g))}" alt="Galería Colmenares Dental Studio ${i + 1}" loading="lazy" onclick="openGalleryByIdx(${i})">`
-    )
-    .join('') || '<div class="empty" style="grid-column:1/-1;">Aún no hay imágenes en la galería.</div>';
+  $('#galleryGrid').innerHTML =
+    DB.gallery
+      .map(
+        (g, i) =>
+          `<img src="${esc(safeUrl(g))}" alt="Galería Colmenares Dental Studio ${i + 1}" loading="lazy" onclick="openGalleryByIdx(${i})">`
+      )
+      .join('') || '<div class="empty" style="grid-column:1/-1;">Aún no hay imágenes en la galería.</div>';
 }
 function openLightbox(src, cap) {
   const cleanSrc = safeUrl(src);
@@ -1912,7 +2036,8 @@ observeReveals();
 
 /* ---------- Cotizador ---------- */
 function renderCotizador() {
-  $('#cotService').innerHTML = DB.services.filter((service) => Number(service.price) > 0)
+  $('#cotService').innerHTML = DB.services
+    .filter((service) => Number(service.price) > 0)
     .map((s) => `<option value="${s.id}">${esc(s.name)} — ${money(s.price)}</option>`)
     .join('');
   calcCot();
@@ -2098,7 +2223,10 @@ $('#initialAdminForm')?.addEventListener('submit', async (e) => {
   const name = $('#initialAdminName').value.trim();
   const email = $('#initialAdminEmail').value.trim().toLowerCase();
   const password = $('#initialAdminPass').value;
-  const showError = (message) => { error.textContent = message; error.hidden = false; };
+  const showError = (message) => {
+    error.textContent = message;
+    error.hidden = false;
+  };
   if (DB.users.some((user) => user.role === 'admin')) {
     showError('Ya existe una cuenta administradora. Recarga la página para iniciar sesión.');
     return;
@@ -2157,9 +2285,41 @@ $('#loginForm').addEventListener('submit', async (e) => {
     pass = $('#loginPass').value;
   const err = $('#loginError');
   err.style.display = 'none';
+  if (!fieldValid($('#loginEmail'), emailOk(email))) return;
+  if (!fieldValid($('#loginPass'), pass.length > 0)) return;
   if (window.DATA_BACKEND === 'supabase') {
-    err.textContent = 'El inicio de sesión con Supabase aún no está habilitado en esta versión.';
-    err.style.display = 'block';
+    if (!window.dataSupabase) {
+      err.textContent = 'No se pudo inicializar la conexión segura. Recarga la página.';
+      err.style.display = 'block';
+      return;
+    }
+    try {
+      const result = await window.dataSupabase.signInWithPassword(email, pass);
+      let user = result?.user || result?.profile || null;
+      const authUser = result?.authUser || result?.session?.user || null;
+      if (!user && authUser) user = await window.dataSupabase.loadProfileById(authUser.id);
+      if (!user) {
+        await window.dataSupabase.signOut();
+        err.textContent = 'No encontramos un perfil asociado a esta cuenta. Contacta al consultorio.';
+        err.style.display = 'block';
+        return;
+      }
+      if (user.suspended) {
+        await window.dataSupabase.signOut();
+        const untilTxt = user.suspendedUntil
+          ? ` hasta el ${new Date(user.suspendedUntil).toLocaleDateString('es-MX')}`
+          : '';
+        err.textContent = `Tu cuenta está suspendida${untilTxt}. Contacta al consultorio.`;
+        err.style.display = 'block';
+        return;
+      }
+      const remember = !!$('#loginRemember').checked;
+      closeModal('loginModal');
+      completeLogin(user, remember);
+    } catch (error) {
+      err.textContent = error?.message || 'Correo o contraseña incorrectos.';
+      err.style.display = 'block';
+    }
     return;
   }
   if (!passwordCryptoAvailable()) {
@@ -2167,8 +2327,6 @@ $('#loginForm').addEventListener('submit', async (e) => {
     err.style.display = 'block';
     return;
   }
-  if (!fieldValid($('#loginEmail'), emailOk(email))) return;
-  if (!fieldValid($('#loginPass'), pass.length > 0)) return;
   const u = DB.users.find((x) => x.email.toLowerCase() === email);
   if (u && u.lockedUntil > Date.now()) {
     err.textContent = `Cuenta bloqueada temporalmente. Intenta de nuevo en ${Math.ceil((u.lockedUntil - Date.now()) / 60000)} min.`;
@@ -2265,11 +2423,6 @@ $('#registerForm').addEventListener('submit', async (e) => {
     ref = $('#regRef').value.trim().toUpperCase();
   const err = $('#regError');
   err.style.display = 'none';
-  if (window.DATA_BACKEND === 'supabase') {
-    err.textContent = 'El registro con Supabase aún no está habilitado en esta versión.';
-    err.style.display = 'block';
-    return;
-  }
   let ok = true;
   ok = fieldValid($('#regName'), name.length >= 3) && ok;
   ok = fieldValid($('#regEmail'), emailOk(email)) && ok;
@@ -2292,6 +2445,59 @@ $('#registerForm').addEventListener('submit', async (e) => {
   if (!$('#regPrivacy').checked) {
     err.textContent = 'Debes aceptar el aviso de privacidad.';
     err.style.display = 'block';
+    return;
+  }
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase) {
+      err.textContent = 'No se pudo inicializar la conexión segura. Recarga la página.';
+      err.style.display = 'block';
+      return;
+    }
+    try {
+      const {
+        user: authUser,
+        session: authSession,
+        needsEmailConfirmation,
+      } = await window.dataSupabase.signUp({
+        name,
+        email,
+        password: p1,
+        phone,
+        birth,
+        referralCode: ref || null,
+      });
+      if (!authUser) {
+        err.textContent = 'No se pudo crear la cuenta. Inténtalo de nuevo.';
+        err.style.display = 'block';
+        return;
+      }
+      if (needsEmailConfirmation || !authSession) {
+        closeModal('registerModal');
+        toast(
+          '¡Cuenta creada! Revisa tu correo para confirmar el registro y luego inicia sesión.',
+          'success',
+          'fa-envelope'
+        );
+        return;
+      }
+      const { user } = await window.dataSupabase.completeRegistration(authUser.id, {
+        name,
+        phone,
+        birth,
+        referralCode: ref || null,
+      });
+      if (!user) {
+        err.textContent = 'La cuenta se creó, pero no pudimos cargar tu perfil. Inicia sesión de nuevo.';
+        err.style.display = 'block';
+        return;
+      }
+      closeModal('registerModal');
+      toast('¡Cuenta creada! Bienvenido(a) a Colmenares Dental Studio.', 'success');
+      completeLogin(user);
+    } catch (error) {
+      err.textContent = error?.message || 'No se pudo completar el registro.';
+      err.style.display = 'block';
+    }
     return;
   }
   if (DB.users.some((u) => u.email.toLowerCase() === email)) {
@@ -2425,6 +2631,11 @@ function checkPendingSurvey() {
     }, 900);
 }
 function logout(expired) {
+  if (window.DATA_BACKEND === 'supabase') {
+    try {
+      window.dataSupabase?.signOut?.();
+    } catch (e) {}
+  }
   clearSession();
   currentUser = null;
   updateNav();
@@ -2717,10 +2928,33 @@ $('#cookieReject').addEventListener('click', () => {
   localStorage.setItem('cds_cookies', '0');
   $('#cookieBanner').classList.remove('show');
 });
-$('#contactForm').addEventListener('submit', (e) => {
+$('#contactForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const name = $('#cfName').value.trim();
+  const phone = $('#cfPhone').value.trim();
+  const text = $('#cfMsg').value.trim();
+  if (name.length < 2 || !phoneOk(phone) || text.length < 5) {
+    toast('Completa tu nombre, un teléfono de 10 dígitos y un mensaje.', 'warn');
+    return;
+  }
   if (window.DATA_BACKEND === 'supabase') {
-    toast('El formulario de contacto con Supabase aún no está habilitado. Escríbenos por teléfono o WhatsApp.', 'warn');
+    if (!window.dataSupabase) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      await window.dataSupabase.insertContactMessage({
+        name,
+        phone,
+        text,
+        senderId: currentUser?.id || null,
+      });
+      e.target.reset();
+      toast('Mensaje enviado. Te responderemos muy pronto.', 'success');
+    } catch (error) {
+      console.error('No se pudo enviar el mensaje:', error);
+      toast(error?.message || 'No se pudo enviar el mensaje. Inténtalo de nuevo.', 'error');
+    }
     return;
   }
   DB.messages.unshift({
@@ -3014,7 +3248,8 @@ function renderPatient() {
   if (!u || u.role !== 'paciente') return;
   const pf = DB.settings.profile || {};
   const cover = u.cover || (pf.presetCovers && pf.presetCovers[0]) || (DEMO_MODE ? DEFAULT_COVERS[0] : '');
-  if (cover) $('#pCover').src = safeUrl(cover); else $('#pCover').removeAttribute('src');
+  if (cover) $('#pCover').src = safeUrl(cover);
+  else $('#pCover').removeAttribute('src');
   $('#pAvatar').src = avatarFor(u);
   $('#composerAvatar').src = avatarFor(u);
   $('#pName').textContent = u.name;
@@ -3631,7 +3866,10 @@ function openAppt(serviceId, coupon, prefill) {
   $('#apptSuccess').style.display = 'none';
   const bookableSvcs = DB.services.filter((s) => s.bookable !== false || (prefill && prefill.serviceId === s.id));
   $('#apService').innerHTML = (bookableSvcs.length ? bookableSvcs : DB.services)
-    .map((s) => `<option value="${s.id}">${esc(s.name)} — ${Number(s.price) > 0 ? money(s.price) : 'Precio por confirmar'}</option>`)
+    .map(
+      (s) =>
+        `<option value="${s.id}">${esc(s.name)} — ${Number(s.price) > 0 ? money(s.price) : 'Precio por confirmar'}</option>`
+    )
     .join('');
   $('#apDoctor').innerHTML =
     `<option value="">Sin preferencia</option>` +
@@ -3910,7 +4148,10 @@ function renderCitas(u) {
   // Recordatorio limpieza 6 meses
   const cleanSvc = DB.services.find((s) => s.id === 's1' || s.id === 'service_1' || /limpieza/i.test(s.name));
   const lastClean = mine
-    .filter((a) => ((cleanSvc && a.serviceId === cleanSvc.id) || /limpieza/i.test(a.service || '')) && a.status === 'completada')
+    .filter(
+      (a) =>
+        ((cleanSvc && a.serviceId === cleanSvc.id) || /limpieza/i.test(a.service || '')) && a.status === 'completada'
+    )
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   const needClean = !lastClean || Date.now() - new Date(lastClean.date + 'T12:00:00') > 180 * 864e5;
   const card = (a) => {
@@ -4282,7 +4523,8 @@ async function openPublicProfile(userId) {
         return;
       }
       const cover = safeUrl(profile.cover);
-      if (cover) $('#vCover').src = cover; else $('#vCover').removeAttribute('src');
+      if (cover) $('#vCover').src = cover;
+      else $('#vCover').removeAttribute('src');
       $('#vAvatar').src = safeUrl(profile.avatar) || avatarFor({ name: profile.name });
       $('#vName').textContent = profile.name;
       $('#vHandle').textContent = '';
@@ -4317,7 +4559,8 @@ async function openPublicProfile(userId) {
   }
   const pr = u.privacy || {};
   const cover = safeUrl(u.cover, DEMO_MODE ? DEFAULT_COVERS[0] : '');
-  if (cover) $('#vCover').src = cover; else $('#vCover').removeAttribute('src');
+  if (cover) $('#vCover').src = cover;
+  else $('#vCover').removeAttribute('src');
   const avatarSrc = safeUrl(u.avatar) || avatarFor({ name: u.name });
   $('#vAvatar').src = avatarSrc;
   $('#vName').textContent = u.name;
@@ -5879,7 +6122,10 @@ function renderAdmin(section) {
         .reduce((a, u) => {
           const r = DB.records[u.id];
           if (!r) return a;
-          return a + r.plan.reduce((x, p) => x + ((Number(p.price) || 0) - (Number(p.discount) || 0) - (Number(p.paid) || 0)), 0);
+          return (
+            a +
+            r.plan.reduce((x, p) => x + ((Number(p.price) || 0) - (Number(p.discount) || 0) - (Number(p.paid) || 0)), 0)
+          );
         }, 0);
       c.innerHTML = `<div class="stat-grid">
         ${statCard('fa-users', '#0F8B8D', DB.users.filter((u) => u.role === 'paciente').length, 'Total pacientes')}
@@ -6004,7 +6250,8 @@ function drawAdminCharts() {
     'bar',
     months,
     keys.map(
-      (k) => DB.users.filter((u) => u.role === 'paciente' && formatLocalDate(new Date(u.createdAt)).startsWith(k)).length
+      (k) =>
+        DB.users.filter((u) => u.role === 'paciente' && formatLocalDate(new Date(u.createdAt)).startsWith(k)).length
     ),
     '#7c5cd6'
   );
@@ -6174,9 +6421,19 @@ function renderCustom(c) {
       )
       .join('')}
     <p style="font-weight:700; font-size:.9rem; margin:14px 0 8px;"><i class="fa-solid fa-hashtag" style="color:var(--primary);"></i> Contadores de "Nosotros"</p>
-    ${Array.from({ length: 4 }, (_, i) => s.counters?.[i] || { val: 0, label: '' }).map((ct, i) => `<div class="form-row"><div class="field"><label for="cnt_${i}_val">Contador ${i + 1} — número</label><input class="input" type="number" id="cnt_${i}_val" value="${+ct.val || 0}"></div><div class="field"><label for="cnt_${i}_lbl">Etiqueta</label><input class="input" id="cnt_${i}_lbl" value="${esc(ct.label)}"></div></div>`).join('')}
+    ${Array.from({ length: 4 }, (_, i) => s.counters?.[i] || { val: 0, label: '' })
+      .map(
+        (ct, i) =>
+          `<div class="form-row"><div class="field"><label for="cnt_${i}_val">Contador ${i + 1} — número</label><input class="input" type="number" id="cnt_${i}_val" value="${+ct.val || 0}"></div><div class="field"><label for="cnt_${i}_lbl">Etiqueta</label><input class="input" id="cnt_${i}_lbl" value="${esc(ct.label)}"></div></div>`
+      )
+      .join('')}
     <p style="font-weight:700; font-size:.9rem; margin:14px 0 8px;"><i class="fa-solid fa-heart" style="color:var(--primary);"></i> Tarjetas "Por qué elegirnos"</p>
-    ${Array.from({ length: 4 }, (_, i) => s.whyItems?.[i] || { icon: 'fa-star', title: '', desc: '' }).map((w, i) => `<div class="form-row"><div class="field"><label for="why_${i}_title">Punto ${i + 1} — título / ícono</label><div class="input-group"><input class="input" id="why_${i}_title" value="${esc(w.title)}"><input class="input" id="why_${i}_icon" value="${esc(w.icon)}" style="max-width:150px;"></div></div><div class="field"><label for="why_${i}_desc">Descripción</label><input class="input" id="why_${i}_desc" value="${esc(w.desc)}"></div></div>`).join('')}
+    ${Array.from({ length: 4 }, (_, i) => s.whyItems?.[i] || { icon: 'fa-star', title: '', desc: '' })
+      .map(
+        (w, i) =>
+          `<div class="form-row"><div class="field"><label for="why_${i}_title">Punto ${i + 1} — título / ícono</label><div class="input-group"><input class="input" id="why_${i}_title" value="${esc(w.title)}"><input class="input" id="why_${i}_icon" value="${esc(w.icon)}" style="max-width:150px;"></div></div><div class="field"><label for="why_${i}_desc">Descripción</label><input class="input" id="why_${i}_desc" value="${esc(w.desc)}"></div></div>`
+      )
+      .join('')}
     <button class="btn btn-primary btn-sm" onclick="saveCustomHero()"><i class="fa-solid fa-floppy-disk"></i> Aplicar cambios</button>
   </fieldset>
   <fieldset class="cfg"><legend>Secciones: orden, visibilidad y títulos</legend>
@@ -7245,7 +7502,9 @@ $('#importInput').addEventListener('change', (e) => {
 function factoryReset() {
   confirmAction(
     'Restaurar fábrica',
-    DEMO_MODE ? 'Se borrarán TODOS los datos y se restaurarán los valores de demostración.' : 'Se borrarán TODOS los datos y el sitio volverá a la configuración inicial.',
+    DEMO_MODE
+      ? 'Se borrarán TODOS los datos y se restaurarán los valores de demostración.'
+      : 'Se borrarán TODOS los datos y el sitio volverá a la configuración inicial.',
     () => {
       localStorage.removeItem(DB_KEY);
       localStorage.removeItem('cds_session');
@@ -7431,7 +7690,8 @@ async function changeAdminPass() {
         if (remoteTheme.colors) settings.colors = { ...settings.colors, ...remoteTheme.colors };
         if (remoteTheme.fonts) settings.fonts = { ...settings.fonts, ...remoteTheme.fonts };
         if (remoteTheme.radius !== null && remoteTheme.radius !== undefined) settings.radius = remoteTheme.radius;
-        if (remoteTheme.container !== null && remoteTheme.container !== undefined) settings.container = remoteTheme.container;
+        if (remoteTheme.container !== null && remoteTheme.container !== undefined)
+          settings.container = remoteTheme.container;
       }
       DB.services = Array.isArray(publicData.services) ? publicData.services : [];
       DB.blog = Array.isArray(publicData.blog) ? publicData.blog : [];
@@ -7482,4 +7742,3 @@ window.addEventListener('load', () => {
     }
   });
 });
-
