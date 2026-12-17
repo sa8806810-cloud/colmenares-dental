@@ -195,6 +195,7 @@ footer{background:linear-gradient(180deg,var(--bg-soft),var(--surface)); border-
 .demo-note code{background:var(--surface); padding:1px 6px; border-radius:6px; font-size:.78rem;}
 /* ============ TOASTS ============ */
 .toast-wrap{position:fixed; bottom:22px; right:22px; z-index:2000; display:flex; flex-direction:column; gap:10px; max-width:min(360px,90vw);}
+@media (min-width:861px){ .toast-wrap{bottom:72px;} }
 .toast{background:var(--surface); border:1px solid var(--border); border-left:5px solid var(--primary); border-radius:14px; box-shadow:var(--shadow-lg); padding:14px 18px; display:flex; gap:12px; align-items:flex-start; animation:toastIn .3s ease; font-size:.9rem;}
 .toast.success{border-left-color:var(--success);} .toast.error{border-left-color:var(--danger);} .toast.warn{border-left-color:var(--warning);}
 .toast i{margin-top:2px;} .toast.success i{color:var(--success);} .toast.error i{color:var(--danger);} .toast.warn i{color:var(--warning);} .toast.info i{color:var(--primary);}

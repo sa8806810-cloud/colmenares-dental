@@ -64,15 +64,23 @@ function toast(msg, type = 'info', icon) {
     error: 'fa-circle-exclamation',
     warn: 'fa-triangle-exclamation',
   };
-  const safeIcon = /^fa-[a-z0-9-]+$/i.test(String(icon || '')) ? icon : icons[type] || icons.info;
+  const safeType = ['info', 'success', 'error', 'warn'].includes(type) ? type : 'info';
+  const safeIcon = /^fa-[a-z0-9-]+$/i.test(String(icon || '')) ? icon : icons[safeType] || icons.info;
+  const wrap = $('#toastWrap');
+  if (!wrap) return;
+  // Evita toasts contradictorios simultáneos: si llega error/warn, retira success/info previos y viceversa.
+  const conflict = safeType === 'error' || safeType === 'warn' ? ['success'] : ['error', 'warn'];
+  [...wrap.children].forEach((child) => {
+    if (conflict.some((c) => child.classList.contains(c))) child.remove();
+  });
   const el = document.createElement('div');
-  el.className = 'toast ' + (['info', 'success', 'error', 'warn'].includes(type) ? type : 'info');
+  el.className = 'toast ' + safeType;
   const ic = document.createElement('i');
   ic.className = 'fa-solid ' + safeIcon;
   const body = document.createElement('div');
   body.textContent = String(msg ?? '');
   el.append(ic, body);
-  $('#toastWrap').appendChild(el);
+  wrap.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
     el.style.transition = '.4s';
@@ -2728,6 +2736,7 @@ function completeLogin(u, remember = true) {
   setSession(u, remember);
   currentUser = u;
   supabaseApptsLoadedFor = null;
+  supabaseReviewsLoaded = false;
   updateNav();
   renderNotifs();
   loadSupabaseNotifications();
@@ -2797,6 +2806,9 @@ function logout(expired) {
     supabaseApptsLoadedFor = null;
     supabaseDayAppts = [];
     supabaseDayApptsKey = '';
+    supabaseReviewsLoaded = false;
+    DB.reviews = [];
+    DB.comments = [];
   }
   clearSession();
   currentUser = null;
@@ -5463,7 +5475,28 @@ function reviewStatusBadge(s) {
 let currentModSection = 'dashboard',
   currentAdminSection = 'dashboard',
   revFilter = 'pendiente',
-  msgFilter = 'activos';
+  msgFilter = 'activos',
+  supabaseReviewsLoaded = false,
+  supabaseReviewsLoading = false;
+async function loadSupabaseModerationReviews() {
+  if (!isSupabaseBackend() || supabaseReviewsLoading) return;
+  if (!window.dataSupabase?.listReviewsForModeration) return;
+  supabaseReviewsLoading = true;
+  try {
+    const [reviews, comments] = await Promise.all([
+      window.dataSupabase.listReviewsForModeration(),
+      window.dataSupabase.listCommentsForModeration ? window.dataSupabase.listCommentsForModeration() : Promise.resolve([]),
+    ]);
+    DB.reviews = Array.isArray(reviews) ? reviews : [];
+    DB.comments = Array.isArray(comments) ? comments : [];
+    supabaseReviewsLoaded = true;
+  } catch (error) {
+    console.error('No se pudieron cargar las reseñas/comentarios de Supabase:', error);
+    toast('No se pudieron cargar las reseñas y comentarios: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+  } finally {
+    supabaseReviewsLoading = false;
+  }
+}
 function renderMod(section) {
   if (!requireRole(['moderador', 'admin'])) return;
   currentModSection = section;
@@ -5488,6 +5521,13 @@ function renderMod(section) {
   $('#modUserChip').textContent = currentUser.name + ' · ' + (asAdmin ? 'Administrador' : 'Moderador');
   $('#modBackAdmin').style.display = asAdmin ? '' : 'none';
   $('#modSidebar .logo small').textContent = asAdmin ? 'Moderación (admin)' : 'Panel Moderador';
+  if (isSupabaseBackend() && !supabaseReviewsLoaded && !supabaseReviewsLoading) {
+    loadSupabaseModerationReviews().then(() => {
+      if (!$('#modView') || $('#modView').style.display === 'none') return;
+      if (currentModSection === 'reviews') renderMod('reviews');
+      else panelCounts();
+    });
+  }
   panelCounts();
   const c = $('#modContent');
   if (section === 'dashboard') {
@@ -5510,6 +5550,16 @@ function renderMod(section) {
     }
     </tbody></table></div>`;
   } else if (section === 'reviews') {
+    if (isSupabaseBackend() && !supabaseReviewsLoaded && !supabaseReviewsLoading) {
+      c.innerHTML =
+        '<div class="empty"><i class="fa-solid fa-spinner fa-spin"></i><b>Cargando reseñas y comentarios…</b></div>';
+      loadSupabaseModerationReviews().then(() => {
+        if (currentUser && $('#modView').style.display !== 'none' && currentModSection === 'reviews') {
+          renderMod('reviews');
+        }
+      });
+      return;
+    }
     c.innerHTML = `<div class="filter-bar"><div class="pill-tabs" id="revFilter">
       ${['pendiente', 'aprobada', 'rechazada', 'todas'].map((f) => `<button class="${revFilter === f ? 'on' : ''}" data-f="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}
     </div></div><div id="revList"></div><h3 style="margin:28px 0 14px;">Comentarios en publicaciones</h3><div id="comList"></div>`;
@@ -5718,10 +5768,31 @@ function renderLogsView(c, isAdmin) {
   $('#logSearch').addEventListener('input', draw);
   $('#logUser').addEventListener('change', draw);
 }
-function modReview(id, st) {
+async function modReview(id, st) {
   if (!ensureStaffAction()) return;
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
+  if (isSupabaseBackend()) {
+    if (!window.dataSupabase?.setReviewModeration) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      const updated = await window.dataSupabase.setReviewModeration(id, { status: st });
+      if (!updated) throw new Error('La reseña no se pudo actualizar.');
+      Object.assign(r, updated);
+      saveDB();
+      log(`Reseña ${st}: ${r.name}`);
+      renderMod('reviews');
+      renderTestimonials();
+      panelCounts();
+      toast('Reseña ' + st + '.', 'success');
+    } catch (error) {
+      console.error('No se pudo moderar la reseña en Supabase:', error);
+      toast('No se pudo actualizar la reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    }
+    return;
+  }
   r.status = st;
   saveDB();
   log(`Reseña ${st}: ${r.name}`);
@@ -5729,19 +5800,38 @@ function modReview(id, st) {
   renderMod('reviews');
   renderTestimonials();
   toast('Reseña ' + st + '.', 'success');
-  warnLocalOnly('La moderación de reseñas');
 }
-function modFeature(id) {
+async function modFeature(id) {
   if (!ensureStaffAction()) return;
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
-  r.featured = !r.featured;
+  const next = !r.featured;
+  if (isSupabaseBackend()) {
+    if (!window.dataSupabase?.setReviewModeration) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      const updated = await window.dataSupabase.setReviewModeration(id, { featured: next });
+      if (!updated) throw new Error('La reseña no se pudo actualizar.');
+      Object.assign(r, updated);
+      saveDB();
+      log(`Reseña ${next ? 'destacada' : 'sin destacar'}: ${r.name}`);
+      renderMod('reviews');
+      renderTestimonials();
+      toast(next ? 'Marcada como destacada.' : 'Destacado removido.', 'info');
+    } catch (error) {
+      console.error('No se pudo destacar la reseña en Supabase:', error);
+      toast('No se pudo actualizar la reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    }
+    return;
+  }
+  r.featured = next;
   saveDB();
   log(`Reseña ${r.featured ? 'destacada' : 'sin destacar'}: ${r.name}`);
   renderMod('reviews');
   renderTestimonials();
   toast(r.featured ? 'Marcada como destacada.' : 'Destacado removido.', 'info');
-  warnLocalOnly('Destacar reseñas');
 }
 function modReply(id) {
   if (!ensureStaffAction()) return;
@@ -5750,8 +5840,30 @@ function modReply(id) {
   openEditorModal(
     `Responder reseña de ${r.name}`,
     `<div class="field"><label for="ed_reply">Respuesta pública del consultorio</label><textarea class="textarea" id="ed_reply" rows="3" placeholder="Gracias por tu confianza...">${esc(r.reply || '')}</textarea></div>`,
-    () => {
-      r.reply = $('#ed_reply').value.trim();
+    async () => {
+      const reply = $('#ed_reply').value.trim();
+      if (isSupabaseBackend()) {
+        if (!window.dataSupabase?.setReviewModeration) {
+          toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+          return false;
+        }
+        try {
+          const updated = await window.dataSupabase.setReviewModeration(id, { reply });
+          if (!updated) throw new Error('La reseña no se pudo actualizar.');
+          Object.assign(r, updated);
+          saveDB();
+          log(`Respuesta pública a reseña de ${r.name}`);
+          renderMod('reviews');
+          renderTestimonials();
+          toast('Respuesta pública guardada.', 'success');
+          return true;
+        } catch (error) {
+          console.error('No se pudo guardar la respuesta en Supabase:', error);
+          toast('No se pudo guardar la respuesta: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+          return false;
+        }
+      }
+      r.reply = reply;
       saveDB();
       log(`Respuesta pública a reseña de ${r.name}`);
       if (r.userId && r.reply) notify(r.userId, `${DB.settings.name} respondió a tu reseña.`, 'fa-reply');
@@ -5768,11 +5880,32 @@ function modEditReview(id) {
   openEditorModal(
     `Editar reseña de ${r.name}`,
     `<div class="field"><label for="ed_rev">Comentario</label><textarea class="textarea" id="ed_rev" rows="3">${esc(r.text)}</textarea></div>`,
-    () => {
+    async () => {
       const t = $('#ed_rev').value.trim();
       if (!t) {
         toast('La reseña no puede quedar vacía.', 'warn');
         return false;
+      }
+      if (isSupabaseBackend()) {
+        if (!window.dataSupabase?.setReviewModeration) {
+          toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+          return false;
+        }
+        try {
+          const updated = await window.dataSupabase.setReviewModeration(id, { text: t });
+          if (!updated) throw new Error('La reseña no se pudo actualizar.');
+          Object.assign(r, updated);
+          saveDB();
+          log(`Reseña editada: ${r.name}`);
+          renderMod('reviews');
+          renderTestimonials();
+          toast('Reseña actualizada.', 'success');
+          return true;
+        } catch (error) {
+          console.error('No se pudo editar la reseña en Supabase:', error);
+          toast('No se pudo actualizar la reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+          return false;
+        }
       }
       r.text = t;
       saveDB();
@@ -5785,31 +5918,90 @@ function modEditReview(id) {
 }
 function modDeleteReview(id) {
   if (!ensureStaffAction()) return;
-  confirmAction('Eliminar reseña', '¿Eliminar esta reseña definitivamente?', () => {
+  confirmAction('Eliminar reseña', '¿Eliminar esta reseña definitivamente?', async () => {
+    if (isSupabaseBackend()) {
+      if (!window.dataSupabase?.deleteReviewForModeration) {
+        toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+        return;
+      }
+      try {
+        await window.dataSupabase.deleteReviewForModeration(id);
+        DB.reviews = DB.reviews.filter((r) => r.id !== id);
+        saveDB();
+        log('Reseña eliminada');
+        renderMod('reviews');
+        renderTestimonials();
+        panelCounts();
+        toast('Reseña eliminada.', 'success');
+      } catch (error) {
+        console.error('No se pudo eliminar la reseña en Supabase:', error);
+        toast('No se pudo eliminar la reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      }
+      return;
+    }
     DB.reviews = DB.reviews.filter((r) => r.id !== id);
     saveDB();
     renderMod('reviews');
     renderTestimonials();
-    warnLocalOnly('Eliminar reseñas');
+    toast('Reseña eliminada.', 'success');
   });
 }
-function modComment(id, st) {
+async function modComment(id, st) {
   if (!ensureStaffAction()) return;
   const cm = DB.comments.find((x) => x.id === id);
   if (!cm) return;
+  if (isSupabaseBackend()) {
+    if (!window.dataSupabase?.setCommentModeration) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      const updated = await window.dataSupabase.setCommentModeration(id, st);
+      if (!updated) throw new Error('El comentario no se pudo actualizar.');
+      Object.assign(cm, updated);
+      saveDB();
+      log(`Comentario ${st}`);
+      renderMod('reviews');
+      panelCounts();
+      toast('Comentario ' + st + '.', 'success');
+    } catch (error) {
+      console.error('No se pudo moderar el comentario en Supabase:', error);
+      toast('No se pudo actualizar el comentario: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    }
+    return;
+  }
   cm.status = st;
   saveDB();
   log(`Comentario ${st}`);
   renderMod('reviews');
-  warnLocalOnly('La moderación de comentarios');
+  toast('Comentario ' + st + '.', 'success');
 }
 function modDeleteComment(id) {
   if (!ensureStaffAction()) return;
-  confirmAction('Eliminar comentario', '¿Eliminar este comentario?', () => {
+  confirmAction('Eliminar comentario', '¿Eliminar este comentario?', async () => {
+    if (isSupabaseBackend()) {
+      if (!window.dataSupabase?.deleteCommentForModeration) {
+        toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+        return;
+      }
+      try {
+        await window.dataSupabase.deleteCommentForModeration(id);
+        DB.comments = DB.comments.filter((c) => c.id !== id);
+        saveDB();
+        log('Comentario eliminado');
+        renderMod('reviews');
+        panelCounts();
+        toast('Comentario eliminado.', 'success');
+      } catch (error) {
+        console.error('No se pudo eliminar el comentario en Supabase:', error);
+        toast('No se pudo eliminar el comentario: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      }
+      return;
+    }
     DB.comments = DB.comments.filter((c) => c.id !== id);
     saveDB();
     renderMod('reviews');
-    warnLocalOnly('Eliminar comentarios');
+    toast('Comentario eliminado.', 'success');
   });
 }
 function modPost(id, st) {

@@ -1110,6 +1110,125 @@
     return true;
   }
 
+  function mapReviewRow(row) {
+    const r = row || {};
+    const author = Array.isArray(r.profiles) ? r.profiles[0] || {} : r.profiles || {};
+    return {
+      id: r.id,
+      userId: r.author_id || null,
+      name: r.author_display_name || author.full_name || '',
+      avatar: publicAssetFromColumn(r.author_avatar_path) || publicAssetFromColumn(author.avatar_path) || '',
+      stars: Number(r.rating) || 0,
+      text: r.body || '',
+      status: r.status || 'pendiente',
+      featured: r.featured === true,
+      reply: r.moderator_reply || '',
+      moderatorId: r.moderator_id || null,
+      ts: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+    };
+  }
+
+  function mapCommentRow(row) {
+    const cm = row || {};
+    const author = Array.isArray(cm.profiles) ? cm.profiles[0] || {} : cm.profiles || {};
+    return {
+      id: cm.id,
+      postId: cm.post_id || null,
+      userId: cm.author_id || null,
+      name: cm.author_display_name || author.full_name || '',
+      avatar: publicAssetFromColumn(cm.author_avatar_path) || publicAssetFromColumn(author.avatar_path) || '',
+      text: cm.body || '',
+      status: cm.status || 'pendiente',
+      ts: cm.created_at ? new Date(cm.created_at).getTime() : Date.now(),
+    };
+  }
+
+  const REVIEW_STATUS = { pendiente: 'pendiente', aprobada: 'aprobada', rechazada: 'rechazada' };
+  function normalizeModerationStatus(status) {
+    return REVIEW_STATUS[String(status || '').toLowerCase()] || null;
+  }
+
+  async function listReviewsForModeration() {
+    const supabase = await getClient();
+    const { data, error } = await supabase
+      .from('reviews')
+      .select(
+        'id, author_id, author_display_name, author_avatar_path, rating, body, status, featured, moderator_reply, moderator_id, created_at, profiles!reviews_author_id_fkey(full_name, avatar_path)'
+      )
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map(mapReviewRow);
+  }
+
+  async function listCommentsForModeration() {
+    const supabase = await getClient();
+    const { data, error } = await supabase
+      .from('comments')
+      .select('id, post_id, author_id, body, status, created_at, profiles(full_name, avatar_path)')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map(mapCommentRow);
+  }
+
+  async function setReviewModeration(id, changes = {}) {
+    const supabase = await getClient();
+    if (!id) throw new Error('No se indicó la reseña a moderar.');
+    const payload = { updated_at: new Date().toISOString() };
+    if (changes.status !== undefined) {
+      const status = normalizeModerationStatus(changes.status);
+      if (!status) throw new Error('Estado de reseña no válido.');
+      payload.status = status;
+    }
+    if (changes.featured !== undefined) payload.featured = changes.featured === true;
+    if (changes.reply !== undefined) payload.moderator_reply = String(changes.reply || '').trim();
+    if (changes.text !== undefined) payload.body = String(changes.text || '').trim();
+    const session = await getCurrentSession();
+    if (session?.user?.id) payload.moderator_id = session.user.id;
+    const { data, error } = await supabase
+      .from('reviews')
+      .update(payload)
+      .eq('id', id)
+      .select(
+        'id, author_id, author_display_name, author_avatar_path, rating, body, status, featured, moderator_reply, moderator_id, created_at, profiles!reviews_author_id_fkey(full_name, avatar_path)'
+      )
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    if (!data) throw new Error('No se pudo actualizar la reseña (revisa permisos o si aún existe).');
+    return mapReviewRow(data);
+  }
+
+  async function deleteReviewForModeration(id) {
+    const supabase = await getClient();
+    if (!id) throw new Error('No se indicó la reseña a eliminar.');
+    const { error } = await supabase.from('reviews').delete().eq('id', id);
+    if (error) throw new Error(mapAuthError(error));
+    return true;
+  }
+
+  async function setCommentModeration(id, status) {
+    const supabase = await getClient();
+    if (!id) throw new Error('No se indicó el comentario a moderar.');
+    const normalized = normalizeModerationStatus(status);
+    if (!normalized) throw new Error('Estado de comentario no válido.');
+    const { data, error } = await supabase
+      .from('comments')
+      .update({ status: normalized, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id, post_id, author_id, body, status, created_at, profiles(full_name, avatar_path)')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    if (!data) throw new Error('No se pudo actualizar el comentario (revisa permisos o si aún existe).');
+    return mapCommentRow(data);
+  }
+
+  async function deleteCommentForModeration(id) {
+    const supabase = await getClient();
+    if (!id) throw new Error('No se indicó el comentario a eliminar.');
+    const { error } = await supabase.from('comments').delete().eq('id', id);
+    if (error) throw new Error(mapAuthError(error));
+    return true;
+  }
+
   global.dataSupabase = Object.freeze({
     loadPublicSiteData,
     getPublicProfile,
@@ -1146,5 +1265,11 @@
     deleteGalleryItem,
     listMyNotifications,
     markNotificationsRead,
+    listReviewsForModeration,
+    listCommentsForModeration,
+    setReviewModeration,
+    deleteReviewForModeration,
+    setCommentModeration,
+    deleteCommentForModeration,
   });
 })(window);

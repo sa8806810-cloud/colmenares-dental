@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'colmenares-dental-v21';
+const CACHE_NAME = 'colmenares-dental-v22';
 const STATIC_ASSETS = [
   './',
   './index.html',
