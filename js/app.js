@@ -3114,6 +3114,26 @@ $('#fileInput').addEventListener('change', async (e) => {
 });
 /* Recorte con arrastre, zoom y galería de predeterminadas */
 let crop = { kind: null, scale: 1, base: 1, x: 0, y: 0, dragging: false, sx: 0, sy: 0 };
+function cropBoxSize() {
+  const box = $('#cropBox');
+  return { box, bw: box.clientWidth, bh: box.clientHeight };
+}
+function clampCropPosition() {
+  const img = $('#cropImg');
+  const { bw, bh } = cropBoxSize();
+  const iw = img.naturalWidth * crop.scale;
+  const ih = img.naturalHeight * crop.scale;
+  if (!iw || !ih) return;
+  crop.x = Math.min(0, Math.max(bw - iw, crop.x));
+  crop.y = Math.min(0, Math.max(bh - ih, crop.y));
+}
+function centerCrop() {
+  const img = $('#cropImg');
+  const { bw, bh } = cropBoxSize();
+  crop.x = (bw - img.naturalWidth * crop.scale) / 2;
+  crop.y = (bh - img.naturalHeight * crop.scale) / 2;
+  positionCrop();
+}
 function startCrop(kind, dataUrl) {
   crop.kind = kind;
   crop.x = 0;
@@ -3138,12 +3158,21 @@ function startCrop(kind, dataUrl) {
     ? `<p style="font-size:.82rem; color:var(--muted); margin:0 0 8px;">O elige una predeterminada del consultorio:</p><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">${list.map((p, i) => `<img src="${esc(p)}" alt="Predeterminada" data-preset-idx="${i}" style="width:${w}; height:56px; object-fit:cover; border-radius:${br}; cursor:pointer; border:2px solid var(--border); transition:.15s;">`).join('')}</div>`
     : '';
   const editorWrap = $('#cropEditorWrap');
+  const preview = $('#cropResultPreview');
+  if (preview) preview.hidden = true;
   if (dataUrl) {
     editorWrap.style.display = 'block';
     const img = $('#cropImg');
-    img.onload = () => layoutCrop();
+    img.onload = () => {
+      layoutCrop();
+      centerCrop();
+    };
     img.src = dataUrl;
-    if (img.complete && img.naturalWidth) requestAnimationFrame(() => layoutCrop());
+    if (img.complete && img.naturalWidth)
+      requestAnimationFrame(() => {
+        layoutCrop();
+        centerCrop();
+      });
   } else {
     editorWrap.style.display = 'none';
   }
@@ -3188,6 +3217,34 @@ function positionCrop() {
   const img = $('#cropImg');
   img.style.left = crop.x + 'px';
   img.style.top = crop.y + 'px';
+  updateCropPreview();
+}
+function updateCropPreview() {
+  const preview = $('#cropResultPreview');
+  const out = $('#cropResultImg');
+  if (!preview || !out) return;
+  const img = $('#cropImg');
+  if (!img.naturalWidth || !crop.scale) {
+    preview.hidden = true;
+    return;
+  }
+  const c = document.createElement('canvas');
+  c.width = crop.kind === 'cover' ? 160 : 120;
+  c.height = crop.kind === 'cover' ? 90 : 120;
+  const sx = Math.max(0, -crop.x / crop.scale),
+    sy = Math.max(0, -crop.y / crop.scale);
+  const bw = Math.min(
+      img.naturalWidth - sx,
+      (($('#cropBox') && $('#cropBox').clientWidth) || img.naturalWidth) / crop.scale
+    ),
+    bh = Math.min(
+      img.naturalHeight - sy,
+      (($('#cropBox') && $('#cropBox').clientHeight) || img.naturalHeight) / crop.scale
+    );
+  if (bw <= 0 || bh <= 0) return;
+  c.getContext('2d').drawImage(img, sx, sy, bw, bh, 0, 0, c.width, c.height);
+  out.src = c.toDataURL('image/jpeg', 0.7);
+  preview.hidden = false;
 }
 $('#cropZoom').addEventListener('input', () => {
   if (!$('#cropImg').naturalWidth) return;
@@ -3202,9 +3259,11 @@ $('#cropZoom').addEventListener('input', () => {
   img.style.height = img.naturalHeight * crop.scale + 'px';
   crop.x = cx - rx * img.naturalWidth * crop.scale;
   crop.y = cy - ry * img.naturalHeight * crop.scale;
+  clampCropPosition();
   positionCrop();
 });
 $('#cropBox').addEventListener('pointerdown', (e) => {
+  if (!$('#cropImg').naturalWidth) return;
   crop.dragging = true;
   crop.sx = e.clientX - crop.x;
   crop.sy = e.clientY - crop.y;
@@ -3214,9 +3273,11 @@ $('#cropBox').addEventListener('pointermove', (e) => {
   if (!crop.dragging) return;
   crop.x = e.clientX - crop.sx;
   crop.y = e.clientY - crop.sy;
+  clampCropPosition();
   positionCrop();
 });
 $('#cropBox').addEventListener('pointerup', () => (crop.dragging = false));
+$('#cropBox').addEventListener('pointercancel', () => (crop.dragging = false));
 $('#btnCropSave').addEventListener('click', () => {
   if (!currentUser) return;
   const box = $('#cropBox'),
@@ -3225,10 +3286,11 @@ $('#btnCropSave').addEventListener('click', () => {
   const c = document.createElement('canvas');
   c.width = crop.kind === 'cover' ? 1200 : 500;
   c.height = crop.kind === 'cover' ? 675 : 500;
-  const sx = -crop.x / crop.scale,
-    sy = -crop.y / crop.scale,
-    sw = box.clientWidth / crop.scale,
-    sh = box.clientHeight / crop.scale;
+  clampCropPosition();
+  const sx = Math.max(0, -crop.x / crop.scale),
+    sy = Math.max(0, -crop.y / crop.scale);
+  const sw = Math.min(img.naturalWidth - sx, box.clientWidth / crop.scale),
+    sh = Math.min(img.naturalHeight - sy, box.clientHeight / crop.scale);
   const ctx = c.getContext('2d');
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
   const out = c.toDataURL('image/jpeg', 0.78);

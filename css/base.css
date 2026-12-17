@@ -72,8 +72,21 @@ body.no-anim *, body.no-anim *::before, body.no-anim *::after{animation:none!imp
   .fc-1{left:6px;} .fc-2{right:6px;} .float-card{padding:10px 13px;}
 }
 body.no-shadows .card, body.no-shadows .mini-card, body.no-shadows .stat-card, body.no-shadows .post-card, body.no-shadows .composer, body.no-shadows .table-wrap, body.no-shadows .hero-img, body.no-shadows .float-card, body.no-shadows .ba-wrap, body.no-shadows .btn-primary, body.no-shadows .btn-accent{box-shadow:none!important;}
-.crop-box.is-avatar::after{content:""; position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 999px rgba(0,0,0,.55); border:2px dashed rgba(255,255,255,.85); pointer-events:none; z-index:2;}
-.crop-box.is-cover{aspect-ratio:16/9;}
+#cropResultPreview{width:100%; display:flex; justify-content:center; margin-top:16px;}
+#cropResultPreview img{width:160px; height:160px; border-radius:50%; object-fit:cover; object-position:center; display:block; border:4px solid var(--primary-soft);}
+#cropEditorWrap{width:100%; display:flex; flex-direction:column; align-items:center;}
+#cropBox{position:relative; width:100%; max-width:min(100%, 380px); aspect-ratio:1/1; margin:0 auto; border-radius:16px; overflow:hidden; background:#000; touch-action:none; user-select:none; cursor:grab; box-sizing:border-box;}
+#cropBox.is-cover{max-width:min(100%, 560px); aspect-ratio:16/9;}
+#cropBox:active{cursor:grabbing;}
+#cropBox img{position:absolute; max-width:none; max-height:none; width:auto; height:auto; display:block; left:0; top:0; will-change:transform; pointer-events:none; user-select:none; -webkit-user-drag:none;}
+#cropBox.is-avatar{max-width:min(100%, 340px); aspect-ratio:1/1;}
+#cropBox.is-avatar::after{content:""; position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 999px rgba(0,0,0,.55); border:2px dashed rgba(255,255,255,.85); pointer-events:none; z-index:2;}
+#cropBox.is-cover{aspect-ratio:16/9;}
+#cropEditorWrap{width:100%;}
+#cropZoom{accent-color:var(--primary);}
+.profile-avatar img, .user-chip img, .post-head img, .comment img, .testi-card img, .tbl .avatar-sm{object-fit:cover; object-position:center; display:block;}
+.profile-avatar{width:140px; height:140px; flex:0 0 140px; overflow:hidden; border-radius:50%;}
+.profile-avatar img{width:100%; height:100%;}
 .service-card .sv-thumb{width:calc(100% + 52px); height:150px; object-fit:cover; margin:-26px -26px 18px; border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;}
 .clickable-user{cursor:pointer; transition:color .15s;}
 .clickable-user:hover{color:var(--primary); text-decoration:underline;}
