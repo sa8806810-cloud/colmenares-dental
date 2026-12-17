@@ -89,10 +89,13 @@ function download(name, content, type = 'application/json') {
 function openModal(id) {
   $('#' + id).classList.add('open');
   document.body.style.overflow = 'hidden';
+  document.body.classList.add('modal-open');
 }
 function closeModal(id) {
   $('#' + id).classList.remove('open');
-  document.body.style.overflow = '';
+  const anyOpen = $$('.modal-overlay.open').length > 0;
+  document.body.style.overflow = anyOpen ? 'hidden' : '';
+  if (!anyOpen) document.body.classList.remove('modal-open');
 }
 let _confirmCb = null;
 function confirmAction(title, msg, cb) {
@@ -102,10 +105,15 @@ function confirmAction(title, msg, cb) {
   openModal('confirmModal');
 }
 $('#confirmYes').addEventListener('click', () => {
+  const cb = _confirmCb;
+  _confirmCb = null;
   closeModal('confirmModal');
-  if (_confirmCb) _confirmCb();
+  if (cb) cb();
 });
-$('#confirmNo').addEventListener('click', () => closeModal('confirmModal'));
+$('#confirmNo').addEventListener('click', () => {
+  _confirmCb = null;
+  closeModal('confirmModal');
+});
 $$('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
 $$('.modal-overlay').forEach((o) =>
   o.addEventListener('click', (e) => {
@@ -1274,6 +1282,77 @@ function saveDB() {
     toast('No se pudo guardar: almacenamiento lleno. Elimina fotos antiguas o exporta un respaldo.', 'error');
   }
 }
+function buildSiteSettingsPayload() {
+  const s = DB.settings || {};
+  const raw = s._remotePaths || {};
+  const pathFromUrl = (url, bucket) => {
+    const value = String(url || '').trim();
+    if (!value) return '';
+    if (/^data:/i.test(value)) return undefined;
+    const marker = `/storage/v1/object/public/${bucket}/`;
+    const idx = value.indexOf(marker);
+    if (idx !== -1) return decodeURIComponent(value.slice(idx + marker.length).split(/[?#]/)[0]);
+    if (/^https?:\/\//i.test(value)) return undefined;
+    return value;
+  };
+  return {
+    name: s.name || '',
+    phone: s.phone || '',
+    whatsapp: s.whatsapp || '',
+    email: s.email || '',
+    address: s.address || '',
+    mapUrl: s.mapUrl || '',
+    footerAbout: s.footerAbout || '',
+    hoursText: s.hoursText || '',
+    hero: s.hero || {},
+    heroImagePath: pathFromUrl(s.hero?.img, 'clinic-gallery'),
+    sections: s.sections || {},
+    sectionTexts: s.sectionTexts || {},
+    counters: Array.isArray(s.counters) ? s.counters : [],
+    theme: {
+      colors: s.colors || {},
+      fonts: s.fonts || {},
+      radius: s.radius,
+      container: s.container,
+    },
+    social: s.social || {},
+    seo: s.seo || {},
+    legalPrivacy: s.legal?.privacy || '',
+    legalTerms: s.legal?.terms || '',
+    legalReviewed: s.legal?.reviewed === true,
+    publicData: {
+      about: s.about || '',
+      aboutImg: pathFromUrl(s.aboutImg || raw.aboutImg || '', 'clinic-gallery'),
+      heroCards: Array.isArray(s.heroCards) ? s.heroCards : [],
+      whyItems: Array.isArray(s.whyItems) ? s.whyItems : [],
+    },
+    logoPath: pathFromUrl(s.logo, 'clinic-gallery'),
+    faviconPath: pathFromUrl(s.favicon, 'clinic-gallery'),
+  };
+}
+async function persistSiteSettings(successMsg) {
+  if (window.DATA_BACKEND !== 'supabase') {
+    if (successMsg) toast(successMsg, 'success');
+    return true;
+  }
+  if (!window.dataSupabase?.saveSiteSettings) {
+    toast('No se pudo inicializar la conexión segura. Los cambios quedaron solo en este dispositivo.', 'warn');
+    return false;
+  }
+  try {
+    await window.dataSupabase.saveSiteSettings(buildSiteSettingsPayload());
+    if (successMsg) toast(successMsg, 'success');
+    return true;
+  } catch (error) {
+    console.error('No se pudo guardar la configuración en Supabase:', error);
+    toast(
+      'Los cambios se aplicaron, pero no se pudieron guardar en el servidor: ' +
+        (error?.message || 'revisa la conexión o tus permisos.'),
+      'error'
+    );
+    return false;
+  }
+}
 function randomHex(bytes = 16) {
   const values = crypto.getRandomValues(new Uint8Array(bytes));
   return Array.from(values, (value) => value.toString(16).padStart(2, '0')).join('');
@@ -1517,7 +1596,7 @@ function applySettings() {
   r.setProperty('--fs', s.fonts.size + 'px');
   r.setProperty('--radius', s.radius + 'px');
   r.setProperty('--container', s.container + 'px');
-  document.title = s.seo.title;
+  document.title = s.seo?.title || s.name || document.title;
   const metaDesc = document.querySelector('meta[name="description"]');
   if (metaDesc) metaDesc.content = s.seo.desc;
   const metaKw = document.querySelector('meta[name="keywords"]');
@@ -1987,11 +2066,21 @@ function openLightbox(src, cap) {
   if (!cleanSrc) return;
   $('#lbImg').src = cleanSrc;
   $('#lbCap').textContent = cap || '';
-  $('#lightbox').classList.add('open');
+  const lb = $('#lightbox');
+  lb.classList.add('open');
+  lb.setAttribute('aria-hidden', 'false');
 }
-$('#lbClose').addEventListener('click', () => $('#lightbox').classList.remove('open'));
+function closeLightbox() {
+  const lb = $('#lightbox');
+  lb.classList.remove('open');
+  lb.setAttribute('aria-hidden', 'true');
+}
+$('#lbClose').addEventListener('click', closeLightbox);
 $('#lightbox').addEventListener('click', (e) => {
-  if (e.target.id === 'lightbox') $('#lightbox').classList.remove('open');
+  if (e.target.id === 'lightbox') closeLightbox();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeLightbox();
 });
 
 /* Comparador antes/después */
@@ -2622,12 +2711,26 @@ $('#forgotResetForm').addEventListener('submit', async (e) => {
   toast('Contraseña actualizada. Ya puedes iniciar sesión.', 'success');
 });
 
+async function loadSupabaseNotifications() {
+  if (window.DATA_BACKEND !== 'supabase' || !currentUser) return;
+  if (!window.dataSupabase?.listMyNotifications) return;
+  try {
+    const rows = await window.dataSupabase.listMyNotifications(currentUser.id);
+    if (currentUser && Array.isArray(rows)) {
+      DB.notifications = rows;
+      renderNotifs();
+    }
+  } catch (error) {
+    console.warn('No se pudieron cargar las notificaciones de Supabase:', error);
+  }
+}
 function completeLogin(u, remember = true) {
   setSession(u, remember);
   currentUser = u;
   supabaseApptsLoadedFor = null;
   updateNav();
   renderNotifs();
+  loadSupabaseNotifications();
   log(`Inicio de sesión: ${u.name} (${u.role})`);
   toast(`Bienvenido(a), ${u.name.split(' ')[0]}.`, 'success');
   if (u.role === 'admin') {
@@ -2646,8 +2749,6 @@ function completeLogin(u, remember = true) {
 function requireRole(roles) {
   const allowed = Array.isArray(roles) ? roles : [roles];
   if (!currentUser || !allowed.includes(currentUser.role)) {
-    log('Intento no autorizado de acceso a panel protegido');
-    logout(false);
     toast('No tienes permiso para acceder a esta sección.', 'error');
     return false;
   }
@@ -2655,6 +2756,27 @@ function requireRole(roles) {
 }
 function guardRole(roles) {
   return requireRole(roles);
+}
+function ensureAdminAction() {
+  if (currentUser?.role === 'admin') return true;
+  toast('Esta acción es solo para administradores.', 'error');
+  return false;
+}
+function ensureStaffAction() {
+  if (['admin', 'moderador'].includes(currentUser?.role)) return true;
+  toast('Esta acción es solo para el equipo de moderación.', 'error');
+  return false;
+}
+function isSupabaseBackend() {
+  return window.DATA_BACKEND === 'supabase';
+}
+function warnLocalOnly(featureName) {
+  if (!isSupabaseBackend()) return false;
+  toast(
+    `${featureName || 'Esta acción'} todavía no se guarda en Supabase; los cambios solo aplican en este dispositivo y se perderán al recargar.`,
+    'warn'
+  );
+  return true;
 }
 function checkPendingSurvey() {
   if (!currentUser || currentUser.role !== 'paciente') return;
@@ -2692,8 +2814,8 @@ $('#menuLogout').addEventListener('click', (e) => {
 function updateNav() {
   const u = currentUser;
   $('#navAuthArea').style.display = u ? 'none' : 'flex';
-  $('#navUserArea').style.display = u ? 'block' : 'none';
-  $('#notifWrap').style.display = u ? 'block' : 'none';
+  $('#navUserArea').style.display = u ? '' : 'none';
+  $('#notifWrap').style.display = u ? '' : 'none';
   if (u) {
     $('#userChipImg').src = avatarFor(u);
     $('#userChipName').textContent = u.name.split(' ')[0];
@@ -2769,22 +2891,38 @@ function renderNotifs() {
           .map((n) => {
             const ap = n.apptId ? DB.appointments.find((x) => x.id === n.apptId) : null;
             const canAct = ap && ['pendiente', 'confirmada'].includes(ap.status);
+            const canConfirm = canAct && ap.status === 'pendiente' && window.DATA_BACKEND !== 'supabase';
             const waTxt = ap
               ? `Hola, soy ${ap.name}. Confirmo mi cita de ${ap.service} el ${fmtDate(ap.date)} a las ${ap.time} h.`
               : 'Hola, quiero confirmar/reprogramar mi cita';
-            return `<div class="notif-item" style="${n.read ? 'opacity:.6' : ''}"><span class="ni-ic"><i class="fa-solid ${esc(n.icon)}"></i></span><div style="flex:1;">${esc(n.text)}<small>${timeAgo(n.ts)}</small>${canAct ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${ap.status === 'pendiente' ? `<button class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-confirm="${esc(ap.id)}" data-notif-id="${esc(n.id)}">Confirmar</button>` : ''}<button class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-reschedule="${esc(ap.id)}">Reprogramar</button><a class="btn btn-sm" style="background:#25d366; color:#fff; padding:4px 10px; font-size:.72rem;" href="https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WA</a></div>` : ''}</div></div>`;
+            return `<div class="notif-item" style="${n.read ? 'opacity:.6' : ''}"><span class="ni-ic"><i class="fa-solid ${esc(n.icon)}"></i></span><div style="flex:1;">${esc(n.text)}<small>${timeAgo(n.ts)}</small>${canAct ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${canConfirm ? `<button class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-confirm="${esc(ap.id)}" data-notif-id="${esc(n.id)}">Confirmar</button>` : ''}<button class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-reschedule="${esc(ap.id)}">Reprogramar</button><a class="btn btn-sm" style="background:#25d366; color:#fff; padding:4px 10px; font-size:.72rem;" href="https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WA</a></div>` : ''}</div></div>`;
           })
           .join('')
       : `<div class="empty" style="padding:24px;"><i class="fa-regular fa-bell"></i>No tienes notificaciones.</div>`);
   $('#notifAllRead')?.addEventListener('click', () => {
+    const ids = DB.notifications.filter((n) => n.userId === currentUser.id && !n.read).map((n) => n.id);
     DB.notifications.forEach((n) => {
       if (n.userId === currentUser.id) n.read = true;
     });
     saveDB();
     renderNotifs();
+    if (window.DATA_BACKEND === 'supabase' && ids.length && window.dataSupabase?.markNotificationsRead) {
+      window.dataSupabase
+        .markNotificationsRead(ids)
+        .catch((error) => {
+          console.warn('No se pudieron marcar las notificaciones como leídas:', error);
+        });
+    }
   });
 }
 function patientConfirmAppt(apptId, notifId) {
+  if (window.DATA_BACKEND === 'supabase') {
+    toast(
+      'La confirmación de asistencia con Supabase la gestiona el consultorio; puedes usar WhatsApp para confirmar o reprogramar.',
+      'info'
+    );
+    return;
+  }
   const a = DB.appointments.find((x) => x.id === apptId);
   if (!a) return;
   a.status = 'confirmada';
@@ -2959,15 +3097,30 @@ setInterval(() => {
 }, 1000);
 
 /* ---------- Cookies, contacto, legales ---------- */
-if (!localStorage.getItem('cds_cookies')) setTimeout(() => $('#cookieBanner').classList.add('show'), 2500);
-$('#cookieAccept').addEventListener('click', () => {
-  localStorage.setItem('cds_cookies', '1');
-  $('#cookieBanner').classList.remove('show');
-});
-$('#cookieReject').addEventListener('click', () => {
-  localStorage.setItem('cds_cookies', '0');
-  $('#cookieBanner').classList.remove('show');
-});
+function setCookiePreference(value) {
+  try {
+    localStorage.setItem('cds_cookies', value);
+  } catch (e) {}
+  const banner = $('#cookieBanner');
+  if (banner) {
+    banner.classList.remove('show');
+    banner.setAttribute('aria-hidden', 'true');
+  }
+  document.body.classList.remove('banner-collapse');
+}
+if (!localStorage.getItem('cds_cookies')) {
+  window.setTimeout(() => {
+    const banner = $('#cookieBanner');
+    if (!banner || localStorage.getItem('cds_cookies')) return;
+    banner.classList.add('show');
+    banner.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('banner-collapse');
+  }, 2500);
+} else {
+  document.body.classList.remove('banner-collapse');
+}
+$('#cookieAccept').addEventListener('click', () => setCookiePreference('1'));
+$('#cookieReject').addEventListener('click', () => setCookiePreference('0'));
 $('#contactForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('#cfName').value.trim();
@@ -3063,7 +3216,10 @@ function compressImage(file, max = 960, q = 0.78) {
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * scale);
       c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
       let quality = q,
         out = c.toDataURL('image/jpeg', quality);
       while ((out.length * 0.75) / 1024 > maxKB && quality > 0.32) {
@@ -3086,9 +3242,25 @@ function pickFile(purpose, cb) {
   $('#fileInput').click();
 }
 function uploadToInput(inputId, max = 1000) {
-  pickFile('custom', (data) => {
+  pickFile('custom', async (data) => {
     const el = document.getElementById(inputId);
-    if (el) el.value = data;
+    if (!el) return;
+    if (window.DATA_BACKEND === 'supabase') {
+      if (!window.dataSupabase?.uploadGalleryImage) {
+        toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+        return;
+      }
+      try {
+        const uploaded = await window.dataSupabase.uploadGalleryImage(data, inputId);
+        el.value = uploaded?.url || '';
+        toast('Imagen subida al servidor.', 'success');
+      } catch (error) {
+        console.error('No se pudo subir la imagen a Supabase Storage:', error);
+        toast('No se pudo subir la imagen: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      }
+      return;
+    }
+    el.value = data;
     toast('Imagen cargada y comprimida.', 'success');
   });
 }
@@ -3105,7 +3277,7 @@ $('#fileInput').addEventListener('change', async (e) => {
     return;
   }
   try {
-    const data = await compressImage(f, filePurpose === 'cover' ? 1280 : 900);
+    const data = await compressImage(f, filePurpose === 'cover' ? 1600 : 1400);
     if (filePurpose === 'avatar' || filePurpose === 'cover') startCrop(filePurpose, data);
     else if (fileCb) fileCb(data);
   } catch (err) {
@@ -3160,6 +3332,11 @@ function startCrop(kind, dataUrl) {
   const editorWrap = $('#cropEditorWrap');
   const preview = $('#cropResultPreview');
   if (preview) preview.hidden = true;
+  const qualityWarning = $('#cropQualityWarning');
+  if (qualityWarning) {
+    qualityWarning.textContent = '';
+    qualityWarning.hidden = true;
+  }
   if (dataUrl) {
     editorWrap.style.display = 'block';
     const img = $('#cropImg');
@@ -3190,13 +3367,31 @@ document.addEventListener('click', (e) => {
 $('#btnCropUpload').addEventListener('click', () => pickFile(crop.kind || 'avatar'));
 function applyPreset(p) {
   if (!currentUser) return;
-  if (crop.kind === 'avatar') currentUser.avatar = p;
-  else currentUser.cover = p;
-  saveDB();
-  closeModal('cropModal');
-  renderPatient();
-  updateNav();
-  toast('Imagen actualizada.', 'success');
+  const kind = crop.kind === 'avatar' ? 'avatar' : 'cover';
+  const finish = (url) => {
+    if (kind === 'avatar') currentUser.avatar = url;
+    else currentUser.cover = url;
+    saveDB();
+    closeModal('cropModal');
+    renderPatient();
+    updateNav();
+    toast('Imagen actualizada.', 'success');
+  };
+  if (window.DATA_BACKEND === 'supabase' && p) {
+    if (!window.dataSupabase?.uploadProfileImage) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    window.dataSupabase
+      .uploadProfileImage(kind, p, currentUser.id)
+      .then((uploaded) => finish(uploaded?.url || p))
+      .catch((error) => {
+        console.error('No se pudo guardar la imagen predeterminada:', error);
+        toast('No se pudo guardar la imagen: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      });
+    return;
+  }
+  finish(p);
 }
 function layoutCrop() {
   const box = $('#cropBox'),
@@ -3213,10 +3408,35 @@ function layoutCrop() {
   crop.y = (bh - img.naturalHeight * crop.scale) / 2;
   positionCrop();
 }
+function updateCropQualityWarning() {
+  const warning = $('#cropQualityWarning');
+  if (!warning) return;
+  const img = $('#cropImg');
+  const box = $('#cropBox');
+  if (!img || !img.naturalWidth || !crop.scale || !box || !box.clientWidth) {
+    warning.textContent = '';
+    warning.hidden = true;
+    return;
+  }
+  const outSize = crop.kind === 'cover' ? 1200 : 512;
+  const sourceWidth = box.clientWidth / crop.scale;
+  const sourceHeight = box.clientHeight / crop.scale;
+  const sourcePx = Math.min(sourceWidth, sourceHeight);
+  const zoom = +($('#cropZoom')?.value || 1);
+  if (sourcePx < outSize * 0.75 || zoom >= 2.4) {
+    warning.textContent =
+      'La imagen original es pequeña o el zoom es muy alto; el resultado puede verse suave. Puedes continuar y guardarlo igualmente.';
+    warning.hidden = false;
+  } else {
+    warning.textContent = '';
+    warning.hidden = true;
+  }
+}
 function positionCrop() {
   const img = $('#cropImg');
   img.style.left = crop.x + 'px';
   img.style.top = crop.y + 'px';
+  updateCropQualityWarning();
   updateCropPreview();
 }
 function updateCropPreview() {
@@ -3242,8 +3462,11 @@ function updateCropPreview() {
       (($('#cropBox') && $('#cropBox').clientHeight) || img.naturalHeight) / crop.scale
     );
   if (bw <= 0 || bh <= 0) return;
-  c.getContext('2d').drawImage(img, sx, sy, bw, bh, 0, 0, c.width, c.height);
-  out.src = c.toDataURL('image/jpeg', 0.7);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, bw, bh, 0, 0, c.width, c.height);
+  out.src = c.toDataURL('image/jpeg', 0.85);
   preview.hidden = false;
 }
 $('#cropZoom').addEventListener('input', () => {
@@ -3278,23 +3501,51 @@ $('#cropBox').addEventListener('pointermove', (e) => {
 });
 $('#cropBox').addEventListener('pointerup', () => (crop.dragging = false));
 $('#cropBox').addEventListener('pointercancel', () => (crop.dragging = false));
-$('#btnCropSave').addEventListener('click', () => {
+$('#btnCropSave').addEventListener('click', async () => {
   if (!currentUser) return;
   const box = $('#cropBox'),
     img = $('#cropImg');
   if (!img.naturalWidth) return;
+  const saveBtn = $('#btnCropSave');
   const c = document.createElement('canvas');
-  c.width = crop.kind === 'cover' ? 1200 : 500;
-  c.height = crop.kind === 'cover' ? 675 : 500;
+  c.width = crop.kind === 'cover' ? 1200 : 512;
+  c.height = crop.kind === 'cover' ? 675 : 512;
   clampCropPosition();
   const sx = Math.max(0, -crop.x / crop.scale),
     sy = Math.max(0, -crop.y / crop.scale);
   const sw = Math.min(img.naturalWidth - sx, box.clientWidth / crop.scale),
     sh = Math.min(img.naturalHeight - sy, box.clientHeight / crop.scale);
   const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  const out = c.toDataURL('image/jpeg', 0.78);
-  if (crop.kind === 'avatar') currentUser.avatar = out;
+  const out = c.toDataURL('image/jpeg', 0.92);
+  const kind = crop.kind;
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.uploadProfileImage) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const uploaded = await window.dataSupabase.uploadProfileImage(kind, out, currentUser.id);
+      const publicUrl = uploaded?.url || out;
+      if (kind === 'avatar') currentUser.avatar = publicUrl;
+      else currentUser.cover = publicUrl;
+      saveDB();
+      closeModal('cropModal');
+      renderPatient();
+      updateNav();
+      toast(kind === 'avatar' ? 'Foto de perfil guardada.' : 'Portada guardada.', 'success');
+    } catch (error) {
+      console.error('No se pudo subir la imagen a Supabase:', error);
+      toast('No se pudo guardar la imagen en el servidor: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+    return;
+  }
+  if (kind === 'avatar') currentUser.avatar = out;
   else currentUser.cover = out;
   saveDB();
   closeModal('cropModal');
@@ -3349,9 +3600,17 @@ function renderPatient() {
   const u = currentUser;
   if (!u || u.role !== 'paciente') return;
   const pf = DB.settings.profile || {};
-  const cover = u.cover || (pf.presetCovers && pf.presetCovers[0]) || (DEMO_MODE ? DEFAULT_COVERS[0] : '');
-  if (cover) $('#pCover').src = safeUrl(cover);
-  else $('#pCover').removeAttribute('src');
+  const cover = safeUrl(u.cover || (pf.presetCovers && pf.presetCovers[0]) || (DEMO_MODE ? DEFAULT_COVERS[0] : ''));
+  const coverEl = $('#pCover');
+  if (cover) {
+    coverEl.src = cover;
+    coverEl.hidden = false;
+    coverEl.closest('.profile-cover')?.classList.remove('is-empty');
+  } else {
+    coverEl.removeAttribute('src');
+    coverEl.hidden = true;
+    coverEl.closest('.profile-cover')?.classList.add('is-empty');
+  }
   $('#pAvatar').src = avatarFor(u);
   $('#composerAvatar').src = avatarFor(u);
   $('#pName').textContent = u.name;
@@ -3399,13 +3658,44 @@ $('#btnEditProfile').addEventListener('click', () => {
   $('#epJob').value = u.profile.job;
   openModal('editProfileModal');
 });
-$('#btnSaveProfile').addEventListener('click', () => {
+$('#btnSaveProfile').addEventListener('click', async () => {
   const u = currentUser;
-  u.name = $('#epName').value.trim() || u.name;
-  u.bio = $('#epBio').value.trim();
-  u.profile.bio = u.bio;
-  u.profile.city = $('#epCity').value.trim();
-  u.profile.job = $('#epJob').value.trim();
+  if (!u) return;
+  const name = $('#epName').value.trim() || u.name;
+  const bio = $('#epBio').value.trim();
+  const city = $('#epCity').value.trim();
+  const job = $('#epJob').value.trim();
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.updateProfileMine) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      await window.dataSupabase.updateProfileMine({ fullName: name });
+      if (window.dataSupabase.updatePublicProfileMine) {
+        await window.dataSupabase.updatePublicProfileMine({ bio, city, job });
+      }
+      u.name = name;
+      u.bio = bio;
+      u.profile.bio = bio;
+      u.profile.city = city;
+      u.profile.job = job;
+      saveDB();
+      closeModal('editProfileModal');
+      renderPatient();
+      updateNav();
+      toast('Perfil actualizado.', 'success');
+    } catch (error) {
+      console.error('No se pudo guardar el perfil en Supabase:', error);
+      toast('No se pudo guardar el perfil: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    }
+    return;
+  }
+  u.name = name;
+  u.bio = bio;
+  u.profile.bio = bio;
+  u.profile.city = city;
+  u.profile.job = job;
   saveDB();
   closeModal('editProfileModal');
   renderPatient();
@@ -3811,9 +4101,90 @@ function editSection(id) {
 function cancelEdit(id) {
   renderInfo(currentUser);
 }
-function saveSection(id) {
+function buildPatientProfilePayload(sectionId) {
+  const u = currentUser;
+  if (!u) return null;
+  if (sectionId === 'basic') {
+    return {
+      profile: {
+        full_name: u.name || '',
+        phone: u.phone || '',
+        birth_date: u.birth || null,
+      },
+      publicProfile: {
+        bio: u.profile.bio || '',
+        city: u.profile.city || '',
+        job: u.profile.job || '',
+        nickname: u.profile.nickname || '',
+        interests: u.profile.interests || '',
+        visibility: {
+          bio: u.privacy?.bio === 'publica' ? 'publica' : 'privada',
+          city: u.privacy?.city === 'publica' ? 'publica' : 'privada',
+          job: u.privacy?.job === 'publica' ? 'publica' : 'privada',
+          interests: u.privacy?.interests === 'publica' ? 'publica' : 'privada',
+        },
+      },
+      privateDetails: {
+        last_name: u.profile.lastName || '',
+        gender: u.profile.gender || '',
+        colony: u.profile.colony || '',
+        language: u.profile.language || 'Español',
+      },
+    };
+  }
+  if (sectionId === 'emergency') {
+    return {
+      privateDetails: {
+        emergency_name: u.emergency?.name || '',
+        emergency_relation: u.emergency?.relation || '',
+        emergency_phone: u.emergency?.phone || '',
+      },
+    };
+  }
+  if (sectionId === 'medical') {
+    const extra = {};
+    Object.entries(u.medical?.extra || {}).forEach(([k, v]) => {
+      if (k.startsWith('extra_')) extra[k] = v;
+    });
+    return {
+      medical: {
+        allergies: u.medical?.allergies || '',
+        medications: u.medical?.meds || '',
+        diseases: u.medical?.diseases || '',
+        pregnant: u.medical?.pregnant || 'no',
+        reason_for_visit: u.medical?.reason || '',
+        notes: u.medical?.notes || '',
+      },
+      privateDetails: Object.keys(extra).length ? { private_data: { extra } } : {},
+    };
+  }
+  return null;
+}
+async function persistPatientSection(sectionId, successMsg) {
+  if (!isSupabaseBackend()) {
+    toast(successMsg || 'Información guardada.', 'success');
+    return true;
+  }
+  if (!window.dataSupabase?.savePatientProfile) {
+    toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+    return false;
+  }
+  const payload = buildPatientProfilePayload(sectionId);
+  if (!payload) return false;
+  try {
+    await window.dataSupabase.savePatientProfile(payload);
+    toast(successMsg || 'Información guardada.', 'success');
+    return true;
+  } catch (error) {
+    console.error('No se pudo guardar la ficha del paciente en Supabase:', error);
+    toast('No se pudo guardar en el servidor: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    return false;
+  }
+}
+async function saveSection(id) {
   const sec = getInfoSections().find((s) => s.id === id);
   const c = $(`[data-sec="${id}"]`);
+  if (!sec || !c) return;
   c.querySelectorAll('[data-k]').forEach((inp) => {
     const f = sec.fields.find((x) => x.k === inp.dataset.k);
     if (f) f.set(currentUser, inp.value.trim());
@@ -3821,14 +4192,33 @@ function saveSection(id) {
   saveDB();
   renderPatient();
   updateNav();
-  toast('Información guardada.', 'success');
+  await persistPatientSection(id, 'Información guardada.');
 }
-function togglePrivacy(k) {
+async function togglePrivacy(k) {
   const u = currentUser;
+  if (!u) return;
   u.privacy[k] = u.privacy[k] === 'publica' ? 'privada' : 'publica';
   saveDB();
   renderInfo(u);
   renderIntro(u);
+  if (isSupabaseBackend() && window.dataSupabase?.savePatientProfile) {
+    try {
+      await window.dataSupabase.savePatientProfile({
+        publicProfile: {
+          visibility: {
+            bio: u.privacy?.bio === 'publica' ? 'publica' : 'privada',
+            city: u.privacy?.city === 'publica' ? 'publica' : 'privada',
+            job: u.privacy?.job === 'publica' ? 'publica' : 'privada',
+            interests: u.privacy?.interests === 'publica' ? 'publica' : 'privada',
+          },
+        },
+      });
+    } catch (error) {
+      console.error('No se pudo guardar la visibilidad del perfil:', error);
+      toast('Privacidad cambiada en pantalla, pero no se pudo guardar en el servidor.', 'warn');
+      return;
+    }
+  }
   toast(`Privacidad: ${u.privacy[k] === 'publica' ? 'Público' : 'Solo yo'}.`, 'info');
 }
 
@@ -4774,15 +5164,39 @@ $('#securitySettingsForm').addEventListener('submit', async (e) => {
 });
 ['prefWa', 'prefEmail', 'prefPromo', 'prefPublic'].forEach((id) =>
   $('#' + id).addEventListener('change', (e) => {
+    if (!currentUser) return;
     const map = { prefWa: 'wa', prefEmail: 'email', prefPromo: 'promo', prefPublic: 'public' };
     currentUser.prefs[map[id]] = e.target.checked;
     saveDB();
-    toast('Preferencia guardada.', 'success');
+    if (window.DATA_BACKEND === 'supabase') {
+      toast('Preferencia aplicada en este dispositivo.', 'info');
+      if (window.dataSupabase?.updatePreferencesMine) {
+        window.dataSupabase
+          .updatePreferencesMine(currentUser.prefs)
+          .then(() => toast('Preferencia guardada en tu cuenta.', 'success'))
+          .catch((error) =>
+            toast('No se pudo guardar la preferencia: ' + (error?.message || 'inténtalo de nuevo.'), 'error')
+          );
+      }
+    } else {
+      toast('Preferencia guardada.', 'success');
+    }
   })
 );
 $('#btnCopyRef').addEventListener('click', () => {
-  navigator.clipboard?.writeText(currentUser.referralCode || '');
-  toast('Código de referido copiado.', 'success');
+  const code = currentUser?.referralCode || '';
+  if (!code) {
+    toast('Aún no tienes un código de referido disponible.', 'warn');
+    return;
+  }
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard
+      .writeText(code)
+      .then(() => toast('Código de referido copiado.', 'success'))
+      .catch(() => toast('No se pudo copiar automáticamente. Código: ' + code, 'warn'));
+  } else {
+    toast('No se pudo copiar automáticamente. Código: ' + code, 'warn');
+  }
 });
 $('#btnDownloadData').addEventListener('click', () => {
   const u = currentUser;
@@ -4803,7 +5217,27 @@ $('#btnDownloadData').addEventListener('click', () => {
   );
   toast('Tus datos se descargaron.', 'success');
 });
-$('#btnDeleteAccount').addEventListener('click', () =>
+$('#btnDeleteAccount').addEventListener('click', () => {
+  if (!currentUser) return;
+  if (window.DATA_BACKEND === 'supabase') {
+    confirmAction(
+      'Eliminar mi cuenta',
+      'Por seguridad, la eliminación de cuentas con Supabase se gestiona desde el consultorio. ¿Quieres cerrar sesión y solicitar la eliminación por WhatsApp?',
+      () => {
+        const wa = String(DB.settings.whatsapp || '').replace(/\D/g, '');
+        if (wa) {
+          window.open(
+            `https://wa.me/${wa}?text=${encodeURIComponent('Hola, solicito la eliminación de mi cuenta y datos personales.')}`,
+            '_blank',
+            'noopener'
+          );
+        } else {
+          toast('Contacta al consultorio para solicitar la eliminación de tu cuenta.', 'info');
+        }
+      }
+    );
+    return;
+  }
   confirmAction(
     'Eliminar mi cuenta',
     'Se eliminarán tu perfil, citas y publicaciones. Esta acción no se puede deshacer.',
@@ -4821,8 +5255,8 @@ $('#btnDeleteAccount').addEventListener('click', () =>
       logout();
       toast('Cuenta eliminada.', 'info');
     }
-  )
-);
+  );
+});
 
 /* --- Vista de visitante / perfil público (propio o de otro paciente) --- */
 let prevViewBeforeVisitor = 'public';
@@ -4843,12 +5277,20 @@ async function openPublicProfile(userId) {
         return;
       }
       const cover = safeUrl(profile.cover);
-      if (cover) $('#vCover').src = cover;
-      else $('#vCover').removeAttribute('src');
+      const vCover = $('#vCover');
+      if (cover) {
+        vCover.src = cover;
+        vCover.hidden = false;
+        vCover.closest('.profile-cover')?.classList.remove('is-empty');
+      } else {
+        vCover.removeAttribute('src');
+        vCover.hidden = true;
+        vCover.closest('.profile-cover')?.classList.add('is-empty');
+      }
       $('#vAvatar').src = safeUrl(profile.avatar) || avatarFor({ name: profile.name });
       $('#vName').textContent = profile.name;
-      $('#vHandle').textContent = '';
-      $('#vBio').textContent = profile.bio;
+      $('#vHandle').textContent = handleOf({ name: profile.name });
+      $('#vBio').textContent = profile.bio || '';
       $('#vBadges').innerHTML = '';
       $('#vPublicInfo').innerHTML = '';
       $('#vPosts').innerHTML = '<p style="color:var(--muted);">Sin publicaciones públicas.</p>';
@@ -4879,8 +5321,16 @@ async function openPublicProfile(userId) {
   }
   const pr = u.privacy || {};
   const cover = safeUrl(u.cover, DEMO_MODE ? DEFAULT_COVERS[0] : '');
-  if (cover) $('#vCover').src = cover;
-  else $('#vCover').removeAttribute('src');
+  const vCover = $('#vCover');
+  if (cover) {
+    vCover.src = cover;
+    vCover.hidden = false;
+    vCover.closest('.profile-cover')?.classList.remove('is-empty');
+  } else {
+    vCover.removeAttribute('src');
+    vCover.hidden = true;
+    vCover.closest('.profile-cover')?.classList.add('is-empty');
+  }
   const avatarSrc = safeUrl(u.avatar) || avatarFor({ name: u.name });
   $('#vAvatar').src = avatarSrc;
   $('#vName').textContent = u.name;
@@ -5269,6 +5719,7 @@ function renderLogsView(c, isAdmin) {
   $('#logUser').addEventListener('change', draw);
 }
 function modReview(id, st) {
+  if (!ensureStaffAction()) return;
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
   r.status = st;
@@ -5278,8 +5729,10 @@ function modReview(id, st) {
   renderMod('reviews');
   renderTestimonials();
   toast('Reseña ' + st + '.', 'success');
+  warnLocalOnly('La moderación de reseñas');
 }
 function modFeature(id) {
+  if (!ensureStaffAction()) return;
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
   r.featured = !r.featured;
@@ -5288,8 +5741,10 @@ function modFeature(id) {
   renderMod('reviews');
   renderTestimonials();
   toast(r.featured ? 'Marcada como destacada.' : 'Destacado removido.', 'info');
+  warnLocalOnly('Destacar reseñas');
 }
 function modReply(id) {
+  if (!ensureStaffAction()) return;
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
   openEditorModal(
@@ -5307,6 +5762,7 @@ function modReply(id) {
   );
 }
 function modEditReview(id) {
+  if (!ensureStaffAction()) return;
   const r = DB.reviews.find((x) => x.id === id);
   if (!r) return;
   openEditorModal(
@@ -5328,37 +5784,46 @@ function modEditReview(id) {
   );
 }
 function modDeleteReview(id) {
+  if (!ensureStaffAction()) return;
   confirmAction('Eliminar reseña', '¿Eliminar esta reseña definitivamente?', () => {
     DB.reviews = DB.reviews.filter((r) => r.id !== id);
     saveDB();
     renderMod('reviews');
     renderTestimonials();
+    warnLocalOnly('Eliminar reseñas');
   });
 }
 function modComment(id, st) {
+  if (!ensureStaffAction()) return;
   const cm = DB.comments.find((x) => x.id === id);
   if (!cm) return;
   cm.status = st;
   saveDB();
   log(`Comentario ${st}`);
   renderMod('reviews');
+  warnLocalOnly('La moderación de comentarios');
 }
 function modDeleteComment(id) {
+  if (!ensureStaffAction()) return;
   confirmAction('Eliminar comentario', '¿Eliminar este comentario?', () => {
     DB.comments = DB.comments.filter((c) => c.id !== id);
     saveDB();
     renderMod('reviews');
+    warnLocalOnly('Eliminar comentarios');
   });
 }
 function modPost(id, st) {
+  if (!ensureStaffAction()) return;
   const p = DB.posts.find((x) => x.id === id);
   if (!p) return;
   p.status = st;
   saveDB();
   log(`Publicación ${st}`);
   renderMod('posts');
+  warnLocalOnly('La moderación de publicaciones');
 }
 function modDeletePost(id) {
+  if (!ensureStaffAction()) return;
   confirmAction('Eliminar publicación', '¿Eliminar esta publicación?', () => {
     DB.posts = DB.posts.filter((p) => p.id !== id);
     DB.comments = DB.comments.filter((c) => c.postId !== id);
@@ -5366,9 +5831,11 @@ function modDeletePost(id) {
     log('Publicación eliminada');
     renderMod(currentModSection === 'wall' ? 'wall' : 'posts');
     toast('Publicación eliminada.', 'info');
+    warnLocalOnly('Eliminar publicaciones');
   });
 }
 function clearUserMedia(uidv, kind) {
+  if (!ensureStaffAction()) return;
   const u = DB.users.find((x) => x.id === uidv);
   if (!u) return;
   confirmAction(
@@ -5390,6 +5857,7 @@ function clearUserMedia(uidv, kind) {
   );
 }
 function modDeletePhoto(photoId) {
+  if (!ensureStaffAction()) return;
   const ph = DB.photos.find((x) => x.id === photoId);
   if (!ph) return;
   confirmAction('Eliminar foto', '¿Eliminar esta foto del álbum del paciente?', () => {
@@ -5402,6 +5870,7 @@ function modDeletePhoto(photoId) {
   });
 }
 function warnUser(uidv) {
+  if (!ensureStaffAction()) return;
   const u = DB.users.find((x) => x.id === uidv);
   if (!u) return;
   openEditorModal(
@@ -5426,8 +5895,13 @@ function warnUser(uidv) {
   );
 }
 function suspendTemp(uidv) {
+  if (!ensureStaffAction()) return;
   const u = DB.users.find((x) => x.id === uidv);
   if (!u) return;
+  if (isSupabaseBackend()) {
+    toast('La suspensión de cuentas en Supabase todavía no se sincroniza; no se aplicó ningún cambio.', 'warn');
+    return;
+  }
   openEditorModal(
     `Suspender a ${u.name}`,
     `
@@ -5445,6 +5919,7 @@ function suspendTemp(uidv) {
   );
 }
 function resolveReport(id, remove) {
+  if (!ensureStaffAction()) return;
   const r = DB.reports.find((x) => x.id === id);
   if (!r) return;
   r.status = 'resuelto';
@@ -5460,21 +5935,27 @@ function resolveReport(id, remove) {
   renderMod('reports');
   renderTestimonials();
   toast('Reporte resuelto.', 'success');
+  warnLocalOnly('Resolver reportes');
 }
 function removeWaitlist(id) {
+  if (!ensureStaffAction()) return;
   DB.waitlist = DB.waitlist.filter((w) => w.id !== id);
   saveDB();
   renderMod('waitlist');
+  warnLocalOnly('Eliminar de la lista de espera');
 }
 function msgRead(id) {
+  if (!ensureStaffAction()) return;
   const m = DB.messages.find((x) => x.id === id);
   if (!m) return;
   m.read = !m.read;
   saveDB();
   renderMod('messages');
   panelCounts();
+  warnLocalOnly('Marcar mensajes');
 }
 function msgReply(id) {
+  if (!ensureStaffAction()) return;
   const m = DB.messages.find((x) => x.id === id);
   if (!m) return;
   openEditorModal(
@@ -6875,7 +7356,7 @@ function saveCustomColors() {
   ['primary', 'secondary', 'accent', 'bg', 'text'].forEach((k) => (s.colors[k] = $('#cc_' + k).value));
   saveDB();
   applySettings();
-  toast('Colores aplicados en vivo.', 'success');
+  persistSiteSettings('Colores aplicados en vivo.');
 }
 function applyPresetTheme(p, sec, a) {
   DB.settings.colors.primary = p;
@@ -6884,13 +7365,14 @@ function applyPresetTheme(p, sec, a) {
   saveDB();
   applySettings();
   renderAdmin('custom');
-  toast('Tema aplicado.', 'success');
+  persistSiteSettings('Tema aplicado.');
 }
 function resetTheme() {
   DB.settings.colors = { primary: '#0F8B8D', secondary: '#0B6E70', accent: '#FF8A65', bg: '#ffffff', text: '#16323a' };
   saveDB();
   applySettings();
   renderAdmin('custom');
+  persistSiteSettings('Tema restablecido.');
 }
 function saveCustomFonts() {
   const s = DB.settings;
@@ -6900,7 +7382,7 @@ function saveCustomFonts() {
   fontSize = s.fonts.size;
   saveDB();
   applySettings();
-  toast('Tipografías aplicadas.', 'success');
+  persistSiteSettings('Tipografías aplicadas.');
 }
 function saveCustomHero() {
   const s = DB.settings;
@@ -6929,7 +7411,7 @@ function saveCustomHero() {
   }));
   saveDB();
   applySettings();
-  toast('Identidad, hero y contadores actualizados.', 'success');
+  persistSiteSettings('Identidad, hero y contadores actualizados.');
 }
 function saveCustomSections() {
   getSecOrder().forEach((k) => {
@@ -6941,13 +7423,13 @@ function saveCustomSections() {
   });
   saveDB();
   applySettings();
-  toast('Secciones actualizadas.', 'success');
+  persistSiteSettings('Secciones actualizadas.');
 }
 function saveCustomModules() {
   Object.keys(DB.settings.modules).forEach((k) => (DB.settings.modules[k] = $('#cm_' + k).checked));
   saveDB();
   applySettings();
-  toast('Módulos actualizados.', 'success');
+  persistSiteSettings('Módulos actualizados.');
 }
 function saveCustomContact() {
   const s = DB.settings;
@@ -6964,7 +7446,7 @@ function saveCustomContact() {
   s.social.youtube = $('#ct_yt').value;
   saveDB();
   applySettings();
-  toast('Contacto, redes y pie de página actualizados.', 'success');
+  persistSiteSettings('Contacto, redes y pie de página actualizados.');
 }
 function saveCustomStyle() {
   const s = DB.settings;
@@ -6980,7 +7462,7 @@ function saveCustomStyle() {
   s.customCss = $('#st_css').value;
   saveDB();
   applySettings();
-  toast('Estilo y SEO aplicados.', 'success');
+  persistSiteSettings('Estilo y SEO aplicados.');
 }
 function saveCustomBanner() {
   const s = DB.settings;
@@ -6994,7 +7476,7 @@ function saveCustomBanner() {
   s.legal.reviewed = $('#lg_reviewed').checked;
   saveDB();
   applySettings();
-  toast('Banner y textos legales actualizados.', 'success');
+  persistSiteSettings('Banner y textos legales actualizados.');
 }
 function saveCustomProfile() {
   const s = DB.settings;
@@ -7024,7 +7506,7 @@ function saveCustomProfile() {
   s.referral.reward = $('#cp_reward').value;
   saveDB();
   applySettings();
-  toast('Configuración de perfiles aplicada.', 'success');
+  persistSiteSettings('Configuración de perfiles aplicada.');
 }
 /* --- Usuarios --- */
 function renderUsers(c) {
@@ -7071,6 +7553,14 @@ function renderUsers(c) {
   $('#userRoleFilter').addEventListener('change', draw);
 }
 async function createUser() {
+  if (!ensureAdminAction()) return;
+  if (isSupabaseBackend()) {
+    toast(
+      'En modo Supabase las cuentas se crean desde el panel de Authentication. Crea el usuario ahí y su perfil se generará automáticamente como paciente.',
+      'info'
+    );
+    return;
+  }
   if (!passwordCryptoAvailable()) {
     toast('La creación de usuarios requiere HTTPS o localhost.', 'error');
     return;
@@ -7106,10 +7596,19 @@ async function createUser() {
   toast('Usuario creado.', 'success');
 }
 function changeRole(id, role) {
+  if (!ensureAdminAction()) return;
   const u = DB.users.find((x) => x.id === id);
   if (!u) return;
   if (u.id === currentUser.id && role !== 'admin') {
     toast('No puedes quitar tu propio rol de administrador.', 'error');
+    renderAdmin('users');
+    return;
+  }
+  if (isSupabaseBackend()) {
+    toast(
+      'El cambio de rol en Supabase se gestiona desde Table Editor (profiles.role) por seguridad. No se aplicó ningún cambio.',
+      'warn'
+    );
     renderAdmin('users');
     return;
   }
@@ -7119,8 +7618,13 @@ function changeRole(id, role) {
   toast('Rol actualizado.', 'success');
 }
 function resetUserPass(id) {
+  if (!ensureAdminAction()) return;
   const u = DB.users.find((x) => x.id === id);
   if (!u) return;
+  if (isSupabaseBackend()) {
+    toast('Las contraseñas en Supabase se restablecen desde Authentication → Users (o con “Enviar recuperación”).', 'info');
+    return;
+  }
   openEditorModal(
     `Restablecer contraseña — ${u.name}`,
     `<form id="resetUserPassForm" onsubmit="event.preventDefault(); document.getElementById('editorSaveBtn').click()"><div class="field"><label for="ed_upass">Nueva contraseña (mín. 6 caracteres)</label><input class="input" type="password" autocomplete="new-password" id="ed_upass" value="Temporal123!"></div></form>`,
@@ -7140,10 +7644,15 @@ function resetUserPass(id) {
   );
 }
 function toggleSuspendAdmin(id) {
+  if (!ensureAdminAction()) return;
   const u = DB.users.find((x) => x.id === id);
   if (!u) return;
   if (u.id === currentUser.id) {
     toast('No puedes suspender tu propia cuenta.', 'error');
+    return;
+  }
+  if (isSupabaseBackend()) {
+    toast('La suspensión de cuentas en Supabase todavía no se sincroniza; no se aplicó ningún cambio.', 'warn');
     return;
   }
   u.suspended = !u.suspended;
@@ -7153,8 +7662,13 @@ function toggleSuspendAdmin(id) {
   renderAdmin('users');
 }
 function editUserProfile(id) {
+  if (!ensureAdminAction()) return;
   const u = DB.users.find((x) => x.id === id);
   if (!u) return;
+  if (isSupabaseBackend()) {
+    toast('La edición de otros usuarios en Supabase todavía no se sincroniza; no se aplicó ningún cambio.', 'warn');
+    return;
+  }
   openEditorModal(
     `Editar usuario — ${u.name}`,
     `
@@ -7175,8 +7689,13 @@ function editUserProfile(id) {
   );
 }
 function cleanProfile(id) {
+  if (!ensureAdminAction()) return;
   const u = DB.users.find((x) => x.id === id);
   if (!u) return;
+  if (isSupabaseBackend()) {
+    toast('Limpiar el perfil de un usuario en Supabase todavía no se sincroniza; no se aplicó ningún cambio.', 'warn');
+    return;
+  }
   confirmAction('Limpiar perfil', 'Se borrarán publicaciones, fotos y reseñas de ' + u.name + '.', () => {
     DB.posts = DB.posts.filter((p) => p.userId !== id);
     DB.photos = DB.photos.filter((p) => p.userId !== id);
@@ -7186,10 +7705,15 @@ function cleanProfile(id) {
   });
 }
 function deleteUser(id) {
+  if (!ensureAdminAction()) return;
   const u = DB.users.find((x) => x.id === id);
   if (!u) return;
   if (u.id === currentUser.id) {
     toast('No puedes eliminar tu propia cuenta.', 'error');
+    return;
+  }
+  if (isSupabaseBackend()) {
+    toast('La eliminación de cuentas en Supabase se gestiona desde Authentication → Users; no se aplicó ningún cambio.', 'warn');
     return;
   }
   confirmAction('Eliminar usuario', 'Se eliminará ' + u.name + ' y sus datos.', () => {
@@ -7676,12 +8200,74 @@ function addGallery() {
     if (raw) toast('URL de imagen no válida.', 'warn');
     return;
   }
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.addGalleryItem) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    const marker = '/storage/v1/object/public/clinic-gallery/';
+    const idx = raw.indexOf(marker);
+    const storagePath = idx !== -1 ? decodeURIComponent(raw.slice(idx + marker.length).split(/[?#]/)[0]) : '';
+    if (!storagePath) {
+      toast('Primero sube la imagen con el botón "Subir" para guardarla en el servidor.', 'warn');
+      return;
+    }
+    window.dataSupabase
+      .addGalleryItem({ storagePath, altText: 'Galería' })
+      .then(() => {
+        DB.gallery.push(u);
+        saveDB();
+        renderGallery();
+        renderAdmin('content');
+        toast('Imagen agregada a la galería.', 'success');
+      })
+      .catch((error) => {
+        console.error('No se pudo guardar la imagen de galería:', error);
+        toast('No se pudo agregar la imagen: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      });
+    return;
+  }
   DB.gallery.push(u);
   saveDB();
   renderGallery();
   renderAdmin('content');
 }
 function deleteGallery(i) {
+  const url = DB.gallery[i];
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.deleteGalleryItem) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    const marker = '/storage/v1/object/public/clinic-gallery/';
+    const idx = String(url || '').indexOf(marker);
+    const storagePath =
+      idx !== -1
+        ? decodeURIComponent(
+            String(url)
+              .slice(idx + marker.length)
+              .split(/[?#]/)[0]
+          )
+        : '';
+    if (!storagePath) {
+      toast('No se pudo identificar la imagen en el servidor.', 'error');
+      return;
+    }
+    window.dataSupabase
+      .deleteGalleryItem(storagePath)
+      .then(() => {
+        DB.gallery.splice(i, 1);
+        saveDB();
+        renderGallery();
+        renderAdmin('content');
+        toast('Imagen eliminada de la galería.', 'info');
+      })
+      .catch((error) => {
+        console.error('No se pudo eliminar la imagen de galería:', error);
+        toast('No se pudo eliminar la imagen: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      });
+    return;
+  }
   DB.gallery.splice(i, 1);
   saveDB();
   renderGallery();
@@ -7793,6 +8379,14 @@ function exportPatientsCSV() {
 $('#importInput').addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  if (window.DATA_BACKEND === 'supabase') {
+    toast(
+      'La importación de respaldos locales no aplica en modo Supabase. Los datos se cargan desde la base de datos remota.',
+      'warn'
+    );
+    e.target.value = '';
+    return;
+  }
   if (f.size > 25 * 1024 * 1024) {
     toast('El archivo de respaldo es demasiado grande (máx. 25 MB).', 'error');
     e.target.value = '';
@@ -7820,6 +8414,13 @@ $('#importInput').addEventListener('change', (e) => {
   e.target.value = '';
 });
 function factoryReset() {
+  if (window.DATA_BACKEND === 'supabase') {
+    toast(
+      'En modo Supabase la configuración y los datos viven en el servidor. Para restablecerlos usa el panel de Supabase o la sección de respaldo del administrador.',
+      'warn'
+    );
+    return;
+  }
   confirmAction(
     'Restaurar fábrica',
     DEMO_MODE
@@ -7890,8 +8491,13 @@ function saveGenSettings() {
   s.maintenance = $('#gs_maint').checked;
   saveDB();
   applySettings();
-  showView(currentUser?.role === 'admin' ? 'admin' : 'public');
-  toast('Configuración guardada.', 'success');
+  if (currentUser?.role === 'admin') {
+    showView('admin');
+    renderAdmin('settings');
+  } else {
+    showView('public');
+  }
+  persistSiteSettings('Configuración guardada.');
 }
 function saveSecuritySettings() {
   const s = DB.settings.security;
@@ -7926,7 +8532,7 @@ function saveHoursSettings() {
   });
   saveDB();
   renderServices();
-  toast('Horarios, capacidad y servicios actualizados.', 'success');
+  persistSiteSettings('Horarios, capacidad y servicios actualizados.');
 }
 async function changeAdminPass() {
   if (!passwordCryptoAvailable()) {
@@ -8029,6 +8635,14 @@ async function changeAdminPass() {
         }
         DB.settings.workHours = hours;
       }
+      if (!Array.isArray(publicData.gallery)) {
+        try {
+          const items = await window.dataSupabase?.listGalleryItems?.();
+          if (Array.isArray(items) && items.length) DB.gallery = items.map((it) => it.url).filter(Boolean);
+        } catch (galleryError) {
+          console.warn('No se pudo cargar la galería de Supabase:', galleryError);
+        }
+      }
       if (!DB.settings.modules) DB.settings.modules = {};
       DB.settings.modules.waitlist = true;
       ensureDBDefaults();
@@ -8041,6 +8655,7 @@ async function changeAdminPass() {
       if (restored && !restored.suspended) {
         setSession(restored, true);
         currentUser = restored;
+        loadSupabaseNotifications();
       } else {
         clearSession();
         currentUser = null;

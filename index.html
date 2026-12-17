@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
-  <link rel="stylesheet" href="./css/base.css?v=10">
+  <link rel="stylesheet" href="./css/base.css?v=12">
   <link rel="stylesheet" href="./css/components.css?v=10">
   <link rel="stylesheet" href="./css/public.css?v=10">
   <link rel="stylesheet" href="./css/patient.css?v=10">
@@ -367,8 +367,8 @@
 <!-- ============ VISTA PACIENTE ============ -->
 <main id="patientView" style="display:none;">
   <div class="container profile-wrap">
-    <div class="profile-cover">
-      <img id="pCover" alt="Foto de portada">
+    <div class="profile-cover is-empty">
+      <img id="pCover" alt="Foto de portada" hidden>
       <div class="cover-actions">
         <button class="btn btn-ghost btn-sm" id="btnChangeCover"><i class="fa-solid fa-image"></i> Cambiar portada</button>
       </div>
@@ -545,7 +545,7 @@
 <!-- ============ VISTA VISITANTE (perfil público) ============ -->
 <main id="visitorView" style="display:none;">
   <div class="container profile-wrap">
-    <div class="profile-cover"><img id="vCover" src="" alt="Portada"></div>
+    <div class="profile-cover is-empty"><img id="vCover" alt="Portada" hidden></div>
     <div class="profile-head">
       <div class="profile-avatar"><img id="vAvatar" src="" alt="Foto de perfil"></div>
       <div class="profile-meta"><h2 id="vName">Paciente</h2><span class="handle" id="vHandle">@paciente</span><p class="bio" id="vBio"></p></div>
@@ -812,7 +812,7 @@
 </div>
 
 <!-- ============ LIGHTBOX ============ -->
-<div class="lightbox" id="lightbox"><button class="lb-close" id="lbClose" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button><img id="lbImg" src="" alt="Foto ampliada"><span class="lb-cap" id="lbCap"></span></div>
+<div class="lightbox" id="lightbox" aria-hidden="true"><img id="lbImg" src="" alt=""><button class="lb-close" id="lbClose" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button><span class="lb-cap" id="lbCap"></span></div>
 
 <!-- ============ MODAL RECORTE DE IMAGEN ============ -->
 <div class="modal-overlay" id="cropModal" role="dialog" aria-modal="true" aria-label="Recortar imagen">
@@ -826,6 +826,7 @@
         <div id="cropResultPreview" hidden><img id="cropResultImg" src="" alt="Vista previa del recorte"></div>
         <div class="field" style="margin-top:16px; width:100%;"><label for="cropZoom">Zoom</label><input type="range" id="cropZoom" aria-label="Zoom de la imagen" min="1" max="3" step="0.05" value="1" style="width:100%; accent-color:var(--primary);"></div>
         <p id="cropHint" style="font-size:.82rem; color:var(--muted);">Arrastra la imagen para encuadrarla.</p>
+        <p id="cropQualityWarning" class="crop-quality-warning" hidden></p>
         <button class="btn btn-primary btn-block" id="btnCropSave"><i class="fa-solid fa-crop"></i> Guardar imagen recortada</button>
       </div>
     </div>
@@ -933,7 +934,7 @@
 <input type="file" id="importInput" aria-label="Seleccionar archivo de respaldo" accept=".json" style="display:none;">
 
   <script src="./js/config.js?v=3"></script>
-  <script defer src="./js/data-supabase.js?v=6"></script>
-  <script defer src="./js/app.js?v=14"></script>
+  <script defer src="./js/data-supabase.js?v=9"></script>
+  <script defer src="./js/app.js?v=18"></script>
 </body>
 </html>

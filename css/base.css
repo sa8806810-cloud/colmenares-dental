@@ -84,7 +84,15 @@ body.no-shadows .card, body.no-shadows .mini-card, body.no-shadows .stat-card, b
 #cropBox.is-cover{aspect-ratio:16/9;}
 #cropEditorWrap{width:100%;}
 #cropZoom{accent-color:var(--primary);}
+.crop-quality-warning{margin:0 0 12px; padding:8px 12px; border-radius:10px; background:#fff3d6; color:#8a5a12; font-size:.8rem; line-height:1.35; text-align:center;}
+[data-theme="dark"] .crop-quality-warning{background:#3a2f14; color:#f0c97a;}
 .profile-avatar img, .user-chip img, .post-head img, .comment img, .testi-card img, .tbl .avatar-sm{object-fit:cover; object-position:center; display:block;}
+.profile-avatar{overflow:hidden; border-radius:50%;}
+.profile-cover.is-empty{background:linear-gradient(135deg,var(--primary),var(--primary-2));}
+.profile-cover.is-empty img{display:none;}
+.profile-cover img{width:100%; height:100%; object-fit:cover; object-position:center;}
+#pCover{background:transparent;}
+.profile-cover img[hidden]{display:none!important;}
 .profile-avatar{width:140px; height:140px; flex:0 0 140px; overflow:hidden; border-radius:50%;}
 .profile-avatar img{width:100%; height:100%;}
 .service-card .sv-thumb{width:calc(100% + 52px); height:150px; object-fit:cover; margin:-26px -26px 18px; border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;}
@@ -101,6 +109,38 @@ body.no-shadows .card, body.no-shadows .mini-card, body.no-shadows .stat-card, b
 .input-group{display:flex; gap:8px; align-items:center;}
 .input-group .input{flex:1;}
 .ba-cases{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:16px;}
+/* ============ LIGHTBOX / COOKIES / NAVBAR FIXES ============ */
+.lightbox{position:fixed; inset:0; background:rgba(0,0,0,.9); z-index:1500; display:none; align-items:center; justify-content:center; padding:20px;}
+.lightbox.open{display:flex;}
+.lightbox img{max-width:92vw; max-height:86vh; border-radius:16px;}
+.lightbox .lb-close{position:absolute; top:20px; right:24px; color:#fff; font-size:1.8rem; background:none; border:none; cursor:pointer;}
+.lightbox .lb-cap{position:absolute; bottom:26px; left:50%; transform:translateX(-50%); color:#fff; background:rgba(0,0,0,.6); padding:8px 18px; border-radius:999px; font-size:.9rem;}
+.cookie-banner{position:fixed; bottom:0; left:0; right:0; z-index:1050; background:var(--surface); border-top:1px solid var(--border); box-shadow:0 -10px 30px rgba(0,0,0,.12); padding:16px 20px; display:none;}
+.cookie-banner.show{display:block; animation:slideUp .35s ease;}
+.cookie-banner .container{display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
+.nav-actions{flex-wrap:nowrap; min-width:0;}
+.nav-actions .btn{flex-shrink:0;}
+#navAuthArea{min-width:0;}
+#navUserArea .user-chip{max-width:220px;}
+#navUserArea .user-chip>span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+#navUserArea .dropdown-panel{max-width:min(230px,calc(100vw - 24px));}
+@media (max-width:1320px){
+  .nav-actions .btn-ghost.btn-sm, .nav-actions .btn-outline.btn-sm{display:none;}
+}
+@media (max-width:1100px){
+  #themeToggle{display:inline-flex;}
+  #navUserArea{display:none!important;}
+}
+.banner-collapse{padding-bottom:96px;}
+/* Evitar que la barra de accesibilidad tape el botón de cerrar de los modales */
+body.modal-open .a11y-toggle, body.modal-open .a11y-bar{opacity:0; pointer-events:none; visibility:hidden;}
+/* En escritorio, alejar el botón de accesibilidad del botón de cerrar de los modales */
+@media (min-width:1101px){ .a11y-toggle{top:74px;} .a11y-bar{top:74px;} }
+/* El banner de cookies no debe tapar los botones flotantes ni el toast */
+body.banner-collapse .float-wa{bottom:calc(22px + 92px);}
+body.banner-collapse .float-top{bottom:calc(22px + 92px);}
+body.banner-collapse .chat-btn{bottom:calc(92px + 92px);}
+body.banner-collapse .toast-wrap{bottom:calc(22px + 92px);}
 .low-stock-row td{background:#fde2e2!important; color:#7f1d1d;}
 [data-theme="dark"] .low-stock-row td{background:#3a1616!important; color:#fecaca;}
 [data-theme="dark"] .tooth[data-state="caries"]{background:#4a1a1a; color:#fca5a5; border-color:#7f1d1d;}

@@ -155,6 +155,12 @@
           legal: { privacy: row.legal_privacy, terms: row.legal_terms, reviewed: row.legal_reviewed === true },
           publicData: row.public_data || {},
           aboutImg: publicAsset(supabase, 'clinic-gallery', row.public_data?.aboutImg),
+          raw: {
+            logo_path: row.logo_path || '',
+            favicon_path: row.favicon_path || '',
+            hero_image_path: row.hero?.image_path || '',
+            about_image_path: row.public_data?.aboutImg || '',
+          },
         }
       : null;
 
@@ -333,6 +339,209 @@
 
   function mapRoleFromDb(role) {
     return ROLE_MAP[String(role || '').toLowerCase()] || 'paciente';
+  }
+
+  function storagePathFromUrl(bucket, url) {
+    const value = String(url || '').trim();
+    if (!value) return '';
+    const marker = `/storage/v1/object/public/${bucket}/`;
+    const idx = value.indexOf(marker);
+    if (idx === -1) return '';
+    return decodeURIComponent(value.slice(idx + marker.length).split(/[?#]/)[0]);
+  }
+
+  async function uploadPublicImage(bucket, path, dataUrl, contentType = 'image/jpeg') {
+    const supabase = await getClient();
+    const value = String(dataUrl || '').trim();
+    if (!value) return '';
+    if (/^https?:\/\//i.test(value)) {
+      const existing = storagePathFromUrl(bucket, value);
+      return existing || value;
+    }
+    const match = value.match(/^data:([^;]+);base64,(.+)$/);
+    if (!match) throw new Error('La imagen no tiene un formato válido para subirla.');
+    const mime = match[1] || contentType;
+    const decode = global.atob;
+    if (typeof decode !== 'function') throw new Error('El navegador no soporta la carga de imágenes.');
+    const binary = decode(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    const { error } = await supabase.storage.from(bucket).upload(path, bytes, {
+      contentType: mime,
+      upsert: true,
+      cacheControl: '3600',
+    });
+    if (error) throw new Error(mapAuthError(error));
+    return path;
+  }
+
+  async function saveSiteSettings(site) {
+    const supabase = await getClient();
+    if (!site) throw new Error('No hay configuración para guardar.');
+    const current = await supabase
+      .from('site_settings')
+      .select('hero, public_data, logo_path, favicon_path, social_links, seo, theme')
+      .eq('id', true)
+      .maybeSingle();
+    const existing = current.data || {};
+    const hero = {
+      ...(existing.hero || {}),
+      ...(site.hero || {}),
+      image_path: site.heroImagePath !== undefined ? site.heroImagePath : existing.hero?.image_path || '',
+    };
+    const publicData = {
+      ...(existing.public_data || {}),
+      ...(site.publicData || {}),
+    };
+    if (site.about !== undefined) publicData.about = site.about;
+    if (site.aboutImagePath !== undefined) publicData.aboutImg = site.aboutImagePath;
+    const payload = {
+      clinic_name: site.name,
+      phone: site.phone ?? '',
+      whatsapp: site.whatsapp ?? '',
+      email: site.email ?? '',
+      address: site.address ?? '',
+      map_url: site.mapUrl ?? '',
+      footer_about: site.footerAbout ?? '',
+      hours_text: site.hoursText ?? '',
+      hero,
+      sections: site.sections ?? existing.sections ?? {},
+      section_texts: site.sectionTexts ?? existing.section_texts ?? {},
+      counters: site.counters ?? [],
+      theme: site.theme ?? existing.theme ?? {},
+      social_links: site.social ?? existing.social_links ?? {},
+      seo: site.seo ?? existing.seo ?? {},
+      legal_privacy: site.legalPrivacy ?? '',
+      legal_terms: site.legalTerms ?? '',
+      legal_reviewed: site.legalReviewed === true,
+      public_data: publicData,
+      updated_at: new Date().toISOString(),
+    };
+    if (site.logoPath !== undefined) payload.logo_path = site.logoPath;
+    if (site.faviconPath !== undefined) payload.favicon_path = site.faviconPath;
+    const { data, error } = await supabase
+      .from('site_settings')
+      .upsert(payload, { onConflict: 'id' })
+      .select('id')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data;
+  }
+
+  async function uploadProfileImage(kind, dataUrl, userId) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = userId || session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para actualizar tu foto de perfil.');
+    const bucket = kind === 'cover' ? 'profile-covers' : 'profile-photos';
+    const ext = dataUrl && /^data:image\/(png|webp)/i.test(dataUrl) ? (dataUrl.startsWith('data:image/png') ? 'png' : 'webp') : 'jpg';
+    const path = `${uid}/${kind}-${Date.now()}.${ext}`;
+    const storedPath = await uploadPublicImage(bucket, path, dataUrl);
+    const column = kind === 'cover' ? 'cover_path' : 'avatar_path';
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ [column]: storedPath, updated_at: new Date().toISOString() })
+      .eq('id', uid)
+      .select('id, avatar_path, cover_path')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    const publicUrl = publicAssetFromColumn(storedPath) || publicAsset(supabase, bucket, storedPath);
+    return { path: storedPath, url: publicUrl, row: data || null };
+  }
+
+  async function uploadGalleryImage(dataUrl, name = '') {
+    const supabase = await getClient();
+    const safeName = String(name || 'img').replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
+    const path = `gallery/${Date.now()}-${safeName || 'img'}.jpg`;
+    const storedPath = await uploadPublicImage('clinic-gallery', path, dataUrl);
+    return { path: storedPath, url: publicAsset(supabase, 'clinic-gallery', storedPath) };
+  }
+
+  async function updateProfileMine(updates = {}) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para actualizar tu perfil.');
+    const payload = { updated_at: new Date().toISOString() };
+    if (updates.fullName !== undefined) payload.full_name = String(updates.fullName || '').trim();
+    if (updates.phone !== undefined) payload.phone = String(updates.phone || '').trim();
+    if (updates.birth !== undefined) payload.birth_date = updates.birth || null;
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(payload)
+      .eq('id', uid)
+      .select('id, avatar_path, cover_path, full_name, phone, birth_date')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data || null;
+  }
+
+  async function updatePreferencesMine(preferences = {}) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para guardar tus preferencias.');
+    const clean = {
+      wa: preferences.wa !== false,
+      email: preferences.email !== false,
+      promo: preferences.promo !== false,
+      public: preferences.public !== false,
+    };
+    const { error } = await supabase
+      .from('profiles')
+      .update({ preferences: clean, updated_at: new Date().toISOString() })
+      .eq('id', uid);
+    if (error) throw new Error(mapAuthError(error));
+    return true;
+  }
+
+  async function savePatientProfile({ profile = {}, publicProfile = {}, privateDetails = {}, medical = {} }) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para guardar tu perfil.');
+    if (Object.keys(profile).length) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ ...profile, updated_at: new Date().toISOString() })
+        .eq('id', uid);
+      if (error) throw new Error(mapAuthError(error));
+    }
+    if (Object.keys(publicProfile).length) {
+      const { error } = await supabase
+        .from('public_profiles')
+        .upsert({ user_id: uid, ...publicProfile, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (error) throw new Error(mapAuthError(error));
+    }
+    if (Object.keys(privateDetails).length) {
+      const { error } = await supabase
+        .from('patient_private_details')
+        .upsert({ patient_id: uid, ...privateDetails, updated_at: new Date().toISOString() }, { onConflict: 'patient_id' });
+      if (error) throw new Error(mapAuthError(error));
+    }
+    if (Object.keys(medical).length) {
+      const { error } = await supabase
+        .from('patient_medical_details')
+        .upsert({ patient_id: uid, ...medical, updated_at: new Date().toISOString() }, { onConflict: 'patient_id' });
+      if (error) throw new Error(mapAuthError(error));
+    }
+    return true;
+  }
+
+  async function updatePublicProfileMine(updates = {}) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para actualizar tu perfil.');
+    const payload = { user_id: uid, updated_at: new Date().toISOString() };
+    if (updates.bio !== undefined) payload.bio = String(updates.bio || '');
+    if (updates.city !== undefined) payload.city = String(updates.city || '');
+    if (updates.job !== undefined) payload.job = String(updates.job || '');
+    if (updates.nickname !== undefined) payload.nickname = String(updates.nickname || '');
+    if (updates.isPublic !== undefined) payload.is_public = updates.isPublic === true;
+    const { error } = await supabase.from('public_profiles').upsert(payload, { onConflict: 'user_id' });
+    if (error) throw new Error(mapAuthError(error));
+    return true;
   }
 
   function mapAuthError(error) {
@@ -829,6 +1038,78 @@
     return (data || []).map((row) => mapWaitlistRow(row));
   }
 
+  async function listGalleryItems() {
+    const supabase = await getClient();
+    const { data, error } = await supabase
+      .from('gallery_items')
+      .select('id, storage_path, alt_text, sort_order')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map((row) => ({
+      id: row.id,
+      path: row.storage_path,
+      url: publicAsset(supabase, 'clinic-gallery', row.storage_path),
+      alt: row.alt_text || '',
+    }));
+  }
+
+  async function addGalleryItem({ storagePath, altText }) {
+    const supabase = await getClient();
+    if (!storagePath) throw new Error('Falta la ruta de la imagen en Storage.');
+    const { data, error } = await supabase
+      .from('gallery_items')
+      .insert([{ storage_path: storagePath, alt_text: String(altText || '') }])
+      .select('id, storage_path, alt_text')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data;
+  }
+
+  async function deleteGalleryItem(storagePath) {
+    const supabase = await getClient();
+    if (!storagePath) return;
+    const { error } = await supabase.from('gallery_items').delete().eq('storage_path', storagePath);
+    if (error) throw new Error(mapAuthError(error));
+  }
+
+  async function listMyNotifications(profileId) {
+    const supabase = await getClient();
+    const uid = profileId || (await getCurrentSession())?.user?.id;
+    if (!uid) return [];
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('id, body, icon, appointment_id, is_read, created_at')
+      .eq('user_id', uid)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map((row) => ({
+      id: row.id,
+      userId: uid,
+      text: row.body || '',
+      icon: row.icon || 'fa-bell',
+      apptId: row.appointment_id || null,
+      read: row.is_read === true,
+      ts: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    }));
+  }
+
+  async function markNotificationsRead(ids) {
+    const supabase = await getClient();
+    const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    if (!list.length) return true;
+    const session = await getCurrentSession();
+    if (!session?.user?.id) return false;
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .in('id', list)
+      .eq('user_id', session.user.id);
+    if (error) throw new Error(mapAuthError(error));
+    return true;
+  }
+
   global.dataSupabase = Object.freeze({
     loadPublicSiteData,
     getPublicProfile,
@@ -852,5 +1133,18 @@
     cancelAppointment,
     createWaitlistEntry,
     listMyWaitlist,
+    saveSiteSettings,
+    uploadPublicImage,
+    uploadProfileImage,
+    uploadGalleryImage,
+    updateProfileMine,
+    updatePreferencesMine,
+    savePatientProfile,
+    updatePublicProfileMine,
+    listGalleryItems,
+    addGalleryItem,
+    deleteGalleryItem,
+    listMyNotifications,
+    markNotificationsRead,
   });
 })(window);
