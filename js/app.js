@@ -2736,6 +2736,7 @@ function completeLogin(u, remember = true) {
   setSession(u, remember);
   currentUser = u;
   supabaseApptsLoadedFor = null;
+  supabaseMyReviewsLoadedFor = null;
   supabaseReviewsLoaded = false;
   updateNav();
   renderNotifs();
@@ -2807,6 +2808,7 @@ function logout(expired) {
     supabaseDayAppts = [];
     supabaseDayApptsKey = '';
     supabaseReviewsLoaded = false;
+    supabaseMyReviewsLoadedFor = null;
     DB.reviews = [];
     DB.comments = [];
   }
@@ -2904,10 +2906,11 @@ function renderNotifs() {
             const ap = n.apptId ? DB.appointments.find((x) => x.id === n.apptId) : null;
             const canAct = ap && ['pendiente', 'confirmada'].includes(ap.status);
             const canConfirm = canAct && ap.status === 'pendiente' && window.DATA_BACKEND !== 'supabase';
+            const canRescheduleNotif = canAct && (ap.status === 'pendiente' || window.DATA_BACKEND !== 'supabase');
             const waTxt = ap
               ? `Hola, soy ${ap.name}. Confirmo mi cita de ${ap.service} el ${fmtDate(ap.date)} a las ${ap.time} h.`
               : 'Hola, quiero confirmar/reprogramar mi cita';
-            return `<div class="notif-item" style="${n.read ? 'opacity:.6' : ''}"><span class="ni-ic"><i class="fa-solid ${esc(n.icon)}"></i></span><div style="flex:1;">${esc(n.text)}<small>${timeAgo(n.ts)}</small>${canAct ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${canConfirm ? `<button class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-confirm="${esc(ap.id)}" data-notif-id="${esc(n.id)}">Confirmar</button>` : ''}<button class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-reschedule="${esc(ap.id)}">Reprogramar</button><a class="btn btn-sm" style="background:#25d366; color:#fff; padding:4px 10px; font-size:.72rem;" href="https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WA</a></div>` : ''}</div></div>`;
+            return `<div class="notif-item" style="${n.read ? 'opacity:.6' : ''}"><span class="ni-ic"><i class="fa-solid ${esc(n.icon)}"></i></span><div style="flex:1;">${esc(n.text)}<small>${timeAgo(n.ts)}</small>${canAct ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${canConfirm ? `<button class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-confirm="${esc(ap.id)}" data-notif-id="${esc(n.id)}">Confirmar</button>` : ''}${canRescheduleNotif ? `<button class="btn btn-ghost btn-sm" style="padding:4px 10px; font-size:.72rem;" data-appt-reschedule="${esc(ap.id)}">Reprogramar</button>` : ''}<a class="btn btn-sm" style="background:#25d366; color:#fff; padding:4px 10px; font-size:.72rem;" href="https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WA</a></div>` : ''}</div></div>`;
           })
           .join('')
       : `<div class="empty" style="padding:24px;"><i class="fa-regular fa-bell"></i>No tienes notificaciones.</div>`);
@@ -4384,6 +4387,26 @@ async function loadSupabasePatientAppointments() {
     supabaseApptsLoading = false;
   }
 }
+let supabaseMyReviewsLoadedFor = null;
+let supabaseMyReviewsLoading = false;
+async function loadSupabaseMyReviews() {
+  if (window.DATA_BACKEND !== 'supabase' || !currentUser) return;
+  if (!window.dataSupabase?.listMyReviews) return;
+  supabaseMyReviewsLoading = true;
+  const uid = currentUser.id;
+  try {
+    const rows = await window.dataSupabase.listMyReviews(uid);
+    if (currentUser && currentUser.id === uid && Array.isArray(rows)) {
+      const others = DB.reviews.filter((r) => r.userId !== uid);
+      DB.reviews = [...rows, ...others];
+      supabaseMyReviewsLoadedFor = uid;
+    }
+  } catch (error) {
+    console.warn('No se pudieron cargar tus reseñas:', error);
+  } finally {
+    supabaseMyReviewsLoading = false;
+  }
+}
 
 function openAppt(serviceId, coupon, prefill) {
   editingApptId = prefill?.id || null;
@@ -4714,7 +4737,11 @@ $('#apptForm').addEventListener('submit', async (e) => {
           err.style.display = 'block';
           return;
         }
-        DB.appointments = DB.appointments.map((a) => (a.id === updated.id ? updated : a));
+        const prevId = updated.previousAppointmentId || editingApptId;
+        DB.appointments = DB.appointments.filter((a) => a.id !== prevId);
+        const { previousAppointmentId: _prev, ...fresh } = updated;
+        void _prev;
+        DB.appointments.unshift(fresh);
       } else {
         const created = await window.dataSupabase.createAppointment({
           serviceId: svcId,
@@ -4840,12 +4867,18 @@ function renderCitas(u) {
   const needClean = !lastClean || Date.now() - new Date(lastClean.date + 'T12:00:00') > 180 * 864e5;
   const card = (a) => {
     const svc = DB.services.find((s) => s.id === a.serviceId);
+    const supa = window.DATA_BACKEND === 'supabase';
+    const canModifyOwn = !supa || a.status === 'pendiente';
+    const canReschedule = a.status === 'pendiente' || (!supa && a.status === 'confirmada');
+    const canCancel = canModifyOwn && ['pendiente', 'confirmada'].includes(a.status);
     return `<div class="mini-card" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
       <span class="fc-ic" style="width:52px;height:52px;border-radius:15px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.2rem;"><i class="fa-solid ${esc(svc?.icon || 'fa-tooth')}"></i></span>
       <div style="flex:1; min-width:200px;"><b>${esc(a.service)}</b> · ${esc(a.doctor)}<br><small style="color:var(--muted);">${fmtDate(a.date)} · ${esc(a.time)} h</small></div>
       <span class="status-badge st-${a.status}">${a.status}</span>
       <div style="display:flex; gap:7px; flex-wrap:wrap;">
-        ${['pendiente', 'confirmada'].includes(a.status) ? `<button class="btn btn-ghost btn-sm" onclick="rescheduleAppt('${a.id}')"><i class="fa-solid fa-calendar-days"></i> Reprogramar</button><button class="btn btn-sm" style="background:#fde2e2; color:#b91c1c;" onclick="cancelAppt('${a.id}')"><i class="fa-solid fa-xmark"></i> Cancelar</button>` : ''}
+        ${canReschedule ? `<button class="btn btn-ghost btn-sm" onclick="rescheduleAppt('${a.id}')"><i class="fa-solid fa-calendar-days"></i> Reprogramar</button>` : ''}
+        ${canCancel ? `<button class="btn btn-sm" style="background:#fde2e2; color:#b91c1c;" onclick="cancelAppt('${a.id}')"><i class="fa-solid fa-xmark"></i> Cancelar</button>` : ''}
+        ${supa && a.status === 'confirmada' ? `<a class="btn btn-sm" style="background:#25d366; color:#fff;" href="https://wa.me/${esc(String(DB.settings.whatsapp || '').replace(/\D/g, ''))}?text=${encodeURIComponent('Hola, necesito cambiar o cancelar mi cita de ' + a.service + ' del ' + fmtDate(a.date) + ' a las ' + a.time + ' h.')}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Cambiar por WhatsApp</a>` : ''}
         ${a.status === 'completada' ? `<button class="btn btn-accent btn-sm" onclick="openSurvey('${a.id}')"><i class="fa-solid fa-star"></i> Dejar reseña</button>` : ''}
       </div>
       ${a.status === 'completada' && svc?.postCare ? `<div style="flex-basis:100%; background:var(--primary-soft); border-radius:12px; padding:12px 16px; font-size:.88rem;"><b><i class="fa-solid fa-heart-pulse"></i> Cuidados postratamiento:</b> ${esc(svc.postCare)}</div>` : ''}
@@ -4964,8 +4997,12 @@ starWidget($('#surveyStars'), (n) => {
   surveyStars = n;
   paintStars($('#surveyStars'), n);
 });
-$('#btnSubmitReview').addEventListener('click', () => {
+$('#btnSubmitReview').addEventListener('click', async () => {
   const u = currentUser;
+  if (!u) {
+    toast('Inicia sesión para enviar una reseña.', 'warn');
+    return;
+  }
   const text = $('#reviewText').value.trim();
   if (!reviewStars) {
     toast('Selecciona una calificación.', 'warn');
@@ -4979,8 +5016,50 @@ $('#btnSubmitReview').addEventListener('click', () => {
     toast('Tu reseña contiene palabras no permitidas.', 'error');
     return;
   }
-  const status = DB.settings.moderationRequired ? 'pendiente' : 'aprobada';
   const existing = editingReviewId ? DB.reviews.find((r) => r.id === editingReviewId && r.userId === u.id) : null;
+  const status = DB.settings.moderationRequired ? 'pendiente' : 'aprobada';
+  if (isSupabaseBackend()) {
+    if (!window.dataSupabase?.createReview) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    const submitBtn = $('#btnSubmitReview');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      let saved;
+      if (existing) {
+        saved = await window.dataSupabase.updateMyReview(existing.id, { rating: reviewStars, body: text });
+      } else {
+        const apptId =
+          surveyApptId && DB.appointments.some((a) => a.id === surveyApptId) ? surveyApptId : null;
+        saved = await window.dataSupabase.createReview({ rating: reviewStars, body: text, appointmentId: apptId });
+      }
+      if (!saved) throw new Error('No se pudo guardar la reseña.');
+      const idx = DB.reviews.findIndex((r) => r.id === saved.id);
+      if (idx >= 0) DB.reviews[idx] = saved;
+      else DB.reviews.unshift(saved);
+      editingReviewId = null;
+      supabaseReviewsLoaded = false;
+      saveDB();
+      $('#reviewText').value = '';
+      reviewStars = 0;
+      paintStars($('#reviewStars'), 0);
+      renderMyReviews(u);
+      renderTestimonials();
+      toast(
+        saved.status === 'pendiente'
+          ? 'Reseña enviada. Se publicará tras la aprobación del moderador.'
+          : '¡Gracias por tu reseña!',
+        'success'
+      );
+    } catch (error) {
+      console.error('No se pudo enviar la reseña a Supabase:', error);
+      toast('No se pudo enviar tu reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+    return;
+  }
   if (existing) {
     existing.stars = reviewStars;
     existing.text = text;
@@ -5014,6 +5093,14 @@ $('#btnSubmitReview').addEventListener('click', () => {
   );
 });
 function renderMyReviews(u) {
+  if (isSupabaseBackend() && supabaseMyReviewsLoadedFor !== u.id && !supabaseMyReviewsLoading) {
+    $('#reviewsList').innerHTML =
+      '<div class="empty"><i class="fa-solid fa-spinner fa-spin"></i><b>Cargando tus reseñas…</b></div>';
+    loadSupabaseMyReviews().then(() => {
+      if (currentUser && currentUser.id === u.id) renderMyReviews(currentUser);
+    });
+    return;
+  }
   const list = DB.reviews.filter((r) => r.userId === u.id).sort((a, b) => b.ts - a.ts);
   $('#reviewsList').innerHTML = list.length
     ? list
@@ -5038,8 +5125,26 @@ function editReview(id) {
   toast('Edita tu reseña y presiona Enviar reseña para guardar.', 'info');
 }
 function deleteReview(id) {
-  confirmAction('Eliminar reseña', '¿Seguro que quieres eliminar esta reseña?', () => {
+  confirmAction('Eliminar reseña', '¿Seguro que quieres eliminar esta reseña?', async () => {
     if (editingReviewId === id) editingReviewId = null;
+    if (isSupabaseBackend()) {
+      if (!window.dataSupabase?.deleteMyReview) {
+        toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+        return;
+      }
+      try {
+        await window.dataSupabase.deleteMyReview(id);
+        DB.reviews = DB.reviews.filter((r) => r.id !== id);
+        saveDB();
+        renderMyReviews(currentUser);
+        renderTestimonials();
+        toast('Reseña eliminada.', 'success');
+      } catch (error) {
+        console.error('No se pudo eliminar la reseña en Supabase:', error);
+        toast('No se pudo eliminar la reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+      }
+      return;
+    }
     DB.reviews = DB.reviews.filter((r) => r.id !== id);
     saveDB();
     renderMyReviews(currentUser);
@@ -5066,14 +5171,47 @@ $('#btnSurveySend').addEventListener('click', () => {
   closeModal('surveyModal');
   toast('¡Gracias por tu respuesta!', 'success');
 });
-$('#btnSurveyReview').addEventListener('click', () => {
+$('#btnSurveyReview').addEventListener('click', async () => {
   if (!surveyStars) {
     toast('Selecciona una calificación.', 'warn');
+    return;
+  }
+  if (!currentUser) {
+    toast('Inicia sesión para publicar una reseña.', 'warn');
     return;
   }
   const text = $('#surveyText').value.trim() || 'Buena experiencia en Colmenares Dental Studio.';
   const a = DB.appointments.find((x) => x.id === surveyApptId);
   if (a) a.survey = { stars: surveyStars, text, ts: Date.now() };
+  if (isSupabaseBackend()) {
+    if (!window.dataSupabase?.createReview) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    const reviewBtn = $('#btnSurveyReview');
+    if (reviewBtn) reviewBtn.disabled = true;
+    try {
+      const saved = await window.dataSupabase.createReview({
+        rating: surveyStars,
+        body: text,
+        appointmentId: surveyApptId,
+      });
+      if (!saved) throw new Error('No se pudo guardar la reseña.');
+      DB.reviews.unshift(saved);
+      supabaseReviewsLoaded = false;
+      saveDB();
+      closeModal('surveyModal');
+      renderMyReviews(currentUser);
+      renderTestimonials();
+      toast('Reseña enviada. ¡Gracias por compartir tu experiencia!', 'success');
+    } catch (error) {
+      console.error('No se pudo enviar la reseña del cuestionario a Supabase:', error);
+      toast('No se pudo enviar tu reseña: ' + (error?.message || 'inténtalo de nuevo.'), 'error');
+    } finally {
+      if (reviewBtn) reviewBtn.disabled = false;
+    }
+    return;
+  }
   DB.reviews.unshift({
     id: uid(),
     userId: currentUser.id,

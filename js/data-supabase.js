@@ -84,35 +84,34 @@
 
   async function loadPublicSiteData() {
     const supabase = await getClient();
-    const [settingsResult, servicesResult, blogResult, doctorsResult, doctorHoursResult, clinicHoursResult] = await Promise.all([
-      supabase
-        .from('site_settings')
-        .select(
-          'clinic_name,logo_path,favicon_path,phone,whatsapp,email,address,map_url,footer_about,hours_text,hero,sections,section_texts,counters,theme,social_links,seo,legal_privacy,legal_terms,legal_reviewed,public_data'
-        )
-        .eq('id', true)
-        .maybeSingle(),
-      supabase
-        .from('services')
-        .select('id,name,description,icon,image_path,price,duration_minutes,bookable,sort_order')
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('blog_posts')
-        .select('id,title,category,body,image_path,published_at')
-        .eq('status', 'publicada')
-        .lte('published_at', new Date().toISOString())
-        .order('published_at', { ascending: false }),
-      supabase
-        .from('doctors')
-        .select('id,full_name,specialty,bio,photo_path,sort_order')
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('doctor_hours')
-        .select('doctor_id,weekday,is_closed,opens_at,closes_at'),
-      supabase.from('clinic_hours').select('weekday,is_closed,opens_at,closes_at'),
-    ]);
+    const [settingsResult, servicesResult, blogResult, doctorsResult, doctorHoursResult, clinicHoursResult] =
+      await Promise.all([
+        supabase
+          .from('site_settings')
+          .select(
+            'clinic_name,logo_path,favicon_path,phone,whatsapp,email,address,map_url,footer_about,hours_text,hero,sections,section_texts,counters,theme,social_links,seo,legal_privacy,legal_terms,legal_reviewed,public_data'
+          )
+          .eq('id', true)
+          .maybeSingle(),
+        supabase
+          .from('services')
+          .select('id,name,description,icon,image_path,price,duration_minutes,bookable,sort_order')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('blog_posts')
+          .select('id,title,category,body,image_path,published_at')
+          .eq('status', 'publicada')
+          .lte('published_at', new Date().toISOString())
+          .order('published_at', { ascending: false }),
+        supabase
+          .from('doctors')
+          .select('id,full_name,specialty,bio,photo_path,sort_order')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true }),
+        supabase.from('doctor_hours').select('doctor_id,weekday,is_closed,opens_at,closes_at'),
+        supabase.from('clinic_hours').select('weekday,is_closed,opens_at,closes_at'),
+      ]);
     for (const result of [settingsResult, servicesResult, blogResult]) {
       if (result.error) throw result.error;
     }
@@ -207,8 +206,14 @@
         const wd = hoursByWeekday[1];
         const sat = hoursByWeekday[6];
         const schedule = {
-          wd: !wd || wd.is_closed ? null : [String(wd.opens_at || '09:00').slice(0, 5), String(wd.closes_at || '19:00').slice(0, 5)],
-          sat: !sat || sat.is_closed ? null : [String(sat.opens_at || '09:00').slice(0, 5), String(sat.closes_at || '14:00').slice(0, 5)],
+          wd:
+            !wd || wd.is_closed
+              ? null
+              : [String(wd.opens_at || '09:00').slice(0, 5), String(wd.closes_at || '19:00').slice(0, 5)],
+          sat:
+            !sat || sat.is_closed
+              ? null
+              : [String(sat.opens_at || '09:00').slice(0, 5), String(sat.closes_at || '14:00').slice(0, 5)],
         };
         const hoursText = [
           schedule.wd ? `Lun a Vie ${schedule.wd[0]}–${schedule.wd[1]}` : '',
@@ -350,6 +355,16 @@
     return decodeURIComponent(value.slice(idx + marker.length).split(/[?#]/)[0]);
   }
 
+  const BUCKET_LIMITS = {
+    'profile-photos': { maxBytes: 5 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+    'profile-covers': { maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+    'clinic-gallery': { maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+    'clinical-files': {
+      maxBytes: 25 * 1024 * 1024,
+      mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+    },
+  };
+
   async function uploadPublicImage(bucket, path, dataUrl, contentType = 'image/jpeg') {
     const supabase = await getClient();
     const value = String(dataUrl || '').trim();
@@ -360,12 +375,27 @@
     }
     const match = value.match(/^data:([^;]+);base64,(.+)$/);
     if (!match) throw new Error('La imagen no tiene un formato válido para subirla.');
-    const mime = match[1] || contentType;
+    const mime = String(match[1] || contentType).toLowerCase();
+    const limits = BUCKET_LIMITS[bucket];
+    if (limits) {
+      if (!limits.mimes.includes(mime)) {
+        throw new Error('Formato de imagen no permitido. Usa JPG, PNG o WebP.');
+      }
+    }
     const decode = global.atob;
     if (typeof decode !== 'function') throw new Error('El navegador no soporta la carga de imágenes.');
-    const binary = decode(match[2]);
+    let binary;
+    try {
+      binary = decode(match[2]);
+    } catch (e) {
+      throw new Error('La imagen está dañada o no se pudo decodificar.');
+    }
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    if (limits && bytes.length > limits.maxBytes) {
+      const maxMb = Math.round(limits.maxBytes / (1024 * 1024));
+      throw new Error(`La imagen pesa demasiado (máximo ${maxMb} MB). Elige una más ligera.`);
+    }
     const { error } = await supabase.storage.from(bucket).upload(path, bytes, {
       contentType: mime,
       upsert: true,
@@ -434,7 +464,12 @@
     const uid = userId || session?.user?.id;
     if (!uid) throw new Error('Inicia sesión para actualizar tu foto de perfil.');
     const bucket = kind === 'cover' ? 'profile-covers' : 'profile-photos';
-    const ext = dataUrl && /^data:image\/(png|webp)/i.test(dataUrl) ? (dataUrl.startsWith('data:image/png') ? 'png' : 'webp') : 'jpg';
+    const ext =
+      dataUrl && /^data:image\/(png|webp)/i.test(dataUrl)
+        ? dataUrl.startsWith('data:image/png')
+          ? 'png'
+          : 'webp'
+        : 'jpg';
     const path = `${uid}/${kind}-${Date.now()}.${ext}`;
     const storedPath = await uploadPublicImage(bucket, path, dataUrl);
     const column = kind === 'cover' ? 'cover_path' : 'avatar_path';
@@ -445,14 +480,17 @@
       .select('id, avatar_path, cover_path')
       .maybeSingle();
     if (error) throw new Error(mapAuthError(error));
-    const publicUrl = publicAssetFromColumn(storedPath) || publicAsset(supabase, bucket, storedPath);
+    const publicUrl = resolveProfileAssetUrl(bucket, storedPath) || publicAsset(supabase, bucket, storedPath);
     return { path: storedPath, url: publicUrl, row: data || null };
   }
 
   async function uploadGalleryImage(dataUrl, name = '') {
     const supabase = await getClient();
-    const safeName = String(name || 'img').replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
-    const path = `gallery/${Date.now()}-${safeName || 'img'}.jpg`;
+    const safeName = String(name || 'img')
+      .replace(/[^a-z0-9._-]/gi, '-')
+      .toLowerCase();
+    const ext = /^data:image\/png/i.test(dataUrl) ? 'png' : /^data:image\/webp/i.test(dataUrl) ? 'webp' : 'jpg';
+    const path = `gallery/${Date.now()}-${safeName || 'img'}.${ext}`;
     const storedPath = await uploadPublicImage('clinic-gallery', path, dataUrl);
     return { path: storedPath, url: publicAsset(supabase, 'clinic-gallery', storedPath) };
   }
@@ -516,7 +554,10 @@
     if (Object.keys(privateDetails).length) {
       const { error } = await supabase
         .from('patient_private_details')
-        .upsert({ patient_id: uid, ...privateDetails, updated_at: new Date().toISOString() }, { onConflict: 'patient_id' });
+        .upsert(
+          { patient_id: uid, ...privateDetails, updated_at: new Date().toISOString() },
+          { onConflict: 'patient_id' }
+        );
       if (error) throw new Error(mapAuthError(error));
     }
     if (Object.keys(medical).length) {
@@ -612,8 +653,8 @@
       role: mapRoleFromDb(p.role),
       phone: p.phone || '',
       birth: p.birth_date || '',
-      avatar: publicAssetFromColumn(p.avatar_path),
-      cover: publicAssetFromColumn(p.cover_path),
+      avatar: resolveProfileAssetUrl('profile-photos', p.avatar_path),
+      cover: resolveProfileAssetUrl('profile-covers', p.cover_path),
       bio: p.public_profiles?.[0]?.bio || '',
       createdAt: p.created_at ? new Date(p.created_at).getTime() : Date.now(),
       profile: {
@@ -667,6 +708,27 @@
     if (!v) return '';
     if (/^https:\/\//i.test(v)) return v;
     return '';
+  }
+
+  function resolveProfileAssetUrl(bucket, value) {
+    const v = String(value || '').trim();
+    if (!v) return '';
+    if (/^https:\/\//i.test(v)) return v;
+    const url = publicAssetFromColumn(v);
+    if (url) return url;
+    // Es una ruta de Storage (p.ej. "<uid>/avatar-123.jpg"): construir URL pública.
+    try {
+      const base = String(global.SUPABASE_URL || '').replace(/\/$/, '');
+      if (!base) return '';
+      const safePath = v
+        .replace(/^\/+/, '')
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      return `${base}/storage/v1/object/public/${bucket}/${safePath}`;
+    } catch (e) {
+      return '';
+    }
   }
 
   async function signInWithPassword(email, password) {
@@ -972,22 +1034,45 @@
     if (!appointmentId) throw new Error('No se indicó la cita a reprogramar.');
     const startsAt = localDateTimeToIso(date, time);
     if (!startsAt) throw new Error('La fecha u hora de la cita no es válida.');
-    const updates = {
-      starts_at: startsAt,
-      status: 'pendiente',
-      updated_at: new Date().toISOString(),
-    };
-    if (notes !== undefined) updates.patient_notes = String(notes || '').trim();
-    if (serviceId !== undefined) updates.service_id = serviceId || null;
-    if (doctorId !== undefined) updates.doctor_id = doctorId || null;
-    const { data, error } = await supabase
+    // La RLS/trigger solo permiten al paciente cancelar una cita pendiente y crear una nueva;
+    // no puede editar starts_at/servicio/doctor directamente. Reprogramar = cancela la
+    // anterior + registra una cita nueva (que requiere aprobación del consultorio).
+    const existing = await supabase
       .from('appointments')
-      .update(updates)
+      .select('id, patient_id, status, coupon_code, price_at_booking')
       .eq('id', appointmentId)
-      .select('*, profiles!appointments_patient_id_fkey(id, full_name, email, phone), services(id, name)')
       .maybeSingle();
-    if (error) throw new Error(mapAuthError(error));
-    return data ? mapAppointmentRow(data) : null;
+    if (existing.error) throw new Error(mapAuthError(existing.error));
+    const old = existing.data;
+    if (!old) throw new Error('La cita a reprogramar ya no existe.');
+    if (old.status !== 'pendiente') {
+      throw new Error(
+        'Solo puedes reprogramar una cita pendiente desde la app. Si ya está confirmada, cancélala y agenda un nuevo horario.'
+      );
+    }
+    const cancelRes = await supabase
+      .from('appointments')
+      .update({ status: 'cancelada', updated_at: new Date().toISOString() })
+      .eq('id', appointmentId)
+      .select('id')
+      .maybeSingle();
+    if (cancelRes.error) throw new Error(mapAuthError(cancelRes.error));
+    if (!cancelRes.data) throw new Error('No se pudo liberar la cita anterior para reprogramar.');
+    try {
+      const created = await createAppointment({
+        serviceId,
+        doctorId,
+        date,
+        time,
+        notes,
+        couponCode: old.coupon_code || null,
+        priceAtBooking: old.price_at_booking,
+      });
+      if (!created) throw new Error('No se pudo registrar la nueva cita.');
+      return { ...created, previousAppointmentId: appointmentId };
+    } catch (error) {
+      throw error;
+    }
   }
 
   async function cancelAppointment(appointmentId) {
@@ -1011,7 +1096,8 @@
     const cleanName = String(name || '').trim();
     const cleanPhone = String(phone || '').trim();
     if (!cleanName || !cleanPhone) throw new Error('Completa nombre y teléfono para unirte a la lista de espera.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Selecciona una fecha para la lista de espera.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')))
+      throw new Error('Selecciona una fecha para la lista de espera.');
     const payload = {
       patient_id: uid,
       patient_name: cleanName,
@@ -1124,6 +1210,7 @@
       featured: r.featured === true,
       reply: r.moderator_reply || '',
       moderatorId: r.moderator_id || null,
+      appointmentId: r.appointment_id || null,
       ts: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
     };
   }
@@ -1143,6 +1230,20 @@
     };
   }
 
+  async function attachAuthorProfiles(supabase, rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const ids = [...new Set(list.map((r) => r && r.author_id).filter(Boolean))];
+    if (!ids.length) return list;
+    try {
+      const { data, error } = await supabase.from('profiles').select('id, full_name, avatar_path').in('id', ids);
+      if (error || !Array.isArray(data)) return list;
+      const byId = new Map(data.map((p) => [p.id, p]));
+      return list.map((r) => ({ ...r, profiles: byId.get(r.author_id) || null }));
+    } catch (e) {
+      return list;
+    }
+  }
+
   const REVIEW_STATUS = { pendiente: 'pendiente', aprobada: 'aprobada', rechazada: 'rechazada' };
   function normalizeModerationStatus(status) {
     return REVIEW_STATUS[String(status || '').toLowerCase()] || null;
@@ -1153,21 +1254,136 @@
     const { data, error } = await supabase
       .from('reviews')
       .select(
-        'id, author_id, author_display_name, author_avatar_path, rating, body, status, featured, moderator_reply, moderator_id, created_at, profiles!reviews_author_id_fkey(full_name, avatar_path)'
+        'id, author_id, author_display_name, author_avatar_path, appointment_id, rating, body, status, featured, moderator_reply, moderator_id, created_at'
       )
       .order('created_at', { ascending: false });
     if (error) throw new Error(mapAuthError(error));
-    return (data || []).map(mapReviewRow);
+    const rows = await attachAuthorProfiles(supabase, data || []);
+    return rows.map(mapReviewRow);
   }
 
   async function listCommentsForModeration() {
     const supabase = await getClient();
     const { data, error } = await supabase
       .from('comments')
-      .select('id, post_id, author_id, body, status, created_at, profiles(full_name, avatar_path)')
+      .select('id, post_id, author_id, body, status, created_at')
       .order('created_at', { ascending: false });
     if (error) throw new Error(mapAuthError(error));
-    return (data || []).map(mapCommentRow);
+    const rows = await attachAuthorProfiles(supabase, data || []);
+    return rows.map(mapCommentRow);
+  }
+
+  async function listMyReviews(profileId) {
+    const supabase = await getClient();
+    const uid = profileId || (await getCurrentSession())?.user?.id;
+    if (!uid) return [];
+    const { data, error } = await supabase
+      .from('reviews')
+      .select(
+        'id, author_id, author_display_name, author_avatar_path, appointment_id, rating, body, status, featured, moderator_reply, moderator_id, created_at'
+      )
+      .eq('author_id', uid)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map(mapReviewRow);
+  }
+
+  async function createReview({ rating, body, appointmentId }) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión como paciente para enviar una reseña.');
+    const stars = Number(rating);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5)
+      throw new Error('Selecciona una calificación válida (1 a 5).');
+    const text = String(body || '').trim();
+    if (text.length < 5) throw new Error('Escribe un comentario breve (mínimo 5 caracteres).');
+    let authorName = '';
+    let authorAvatar = null;
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('full_name, avatar_path')
+        .eq('id', uid)
+        .maybeSingle();
+      if (profile) {
+        authorName = profile.full_name || '';
+        authorAvatar = profile.avatar_path || null;
+      }
+    } catch (e) {}
+    if (!authorName && session.user.user_metadata?.name) authorName = String(session.user.user_metadata.name);
+    if (!authorName && session.user.email) authorName = session.user.email;
+    const payload = {
+      author_id: uid,
+      author_display_name: authorName,
+      author_avatar_path: authorAvatar,
+      rating: stars,
+      body: text,
+      // La RLS de inserción del paciente exige siempre estado pendiente.
+      status: 'pendiente',
+      featured: false,
+    };
+    if (appointmentId && UUID_RE.test(String(appointmentId))) payload.appointment_id = String(appointmentId);
+    const { data, error } = await supabase
+      .from('reviews')
+      .insert([payload])
+      .select(
+        'id, author_id, author_display_name, author_avatar_path, appointment_id, rating, body, status, featured, moderator_reply, moderator_id, created_at'
+      )
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    if (!data) throw new Error('No se pudo registrar la reseña. Inténtalo de nuevo.');
+    return mapReviewRow(data);
+  }
+
+  async function updateMyReview(id, { rating, body }) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para editar tu reseña.');
+    if (!id) throw new Error('No se indicó la reseña a editar.');
+    const payload = { status: 'pendiente', updated_at: new Date().toISOString() };
+    if (rating !== undefined) {
+      const stars = Number(rating);
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5)
+        throw new Error('Selecciona una calificación válida (1 a 5).');
+      payload.rating = stars;
+    }
+    if (body !== undefined) {
+      const text = String(body || '').trim();
+      if (text.length < 5) throw new Error('Escribe un comentario breve (mínimo 5 caracteres).');
+      payload.body = text;
+    }
+    const { data, error } = await supabase
+      .from('reviews')
+      .update(payload)
+      .eq('id', id)
+      .eq('author_id', uid)
+      .select(
+        'id, author_id, author_display_name, author_avatar_path, appointment_id, rating, body, status, featured, moderator_reply, moderator_id, created_at'
+      )
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    if (!data) throw new Error('No se pudo actualizar tu reseña (solo puedes editar reseñas pendientes).');
+    return mapReviewRow(data);
+  }
+
+  async function deleteMyReview(id) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión para eliminar tu reseña.');
+    if (!id) throw new Error('No se indicó la reseña a eliminar.');
+    const { data, error } = await supabase
+      .from('reviews')
+      .delete()
+      .eq('id', id)
+      .eq('author_id', uid)
+      .select('id')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    if (!data) throw new Error('No se pudo eliminar tu reseña (solo puedes eliminar reseñas pendientes).');
+    return true;
   }
 
   async function setReviewModeration(id, changes = {}) {
@@ -1189,12 +1405,13 @@
       .update(payload)
       .eq('id', id)
       .select(
-        'id, author_id, author_display_name, author_avatar_path, rating, body, status, featured, moderator_reply, moderator_id, created_at, profiles!reviews_author_id_fkey(full_name, avatar_path)'
+        'id, author_id, author_display_name, author_avatar_path, appointment_id, rating, body, status, featured, moderator_reply, moderator_id, created_at'
       )
       .maybeSingle();
     if (error) throw new Error(mapAuthError(error));
     if (!data) throw new Error('No se pudo actualizar la reseña (revisa permisos o si aún existe).');
-    return mapReviewRow(data);
+    const [withAuthor] = await attachAuthorProfiles(supabase, [data]);
+    return mapReviewRow(withAuthor);
   }
 
   async function deleteReviewForModeration(id) {
@@ -1267,6 +1484,10 @@
     markNotificationsRead,
     listReviewsForModeration,
     listCommentsForModeration,
+    listMyReviews,
+    createReview,
+    updateMyReview,
+    deleteMyReview,
     setReviewModeration,
     deleteReviewForModeration,
     setCommentModeration,
