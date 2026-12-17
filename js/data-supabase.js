@@ -1,4 +1,4 @@
-/* Adaptador Supabase: contenido público, Auth (login/registro) y mensajes de contacto. */
+/* Adaptador Supabase: contenido público, Auth (login/registro), citas, lista de espera y contacto. */
 (function attachSupabaseData(global) {
   let client = null;
   let sdkLoading = null;
@@ -30,7 +30,7 @@
     if (!global.supabase?.createClient) throw new Error('No se pudo cargar el cliente de Supabase.');
     if (!client) {
       client = global.supabase.createClient(global.SUPABASE_URL, global.SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
       });
     }
     return client;
@@ -84,7 +84,7 @@
 
   async function loadPublicSiteData() {
     const supabase = await getClient();
-    const [settingsResult, servicesResult, blogResult] = await Promise.all([
+    const [settingsResult, servicesResult, blogResult, doctorsResult, doctorHoursResult, clinicHoursResult] = await Promise.all([
       supabase
         .from('site_settings')
         .select(
@@ -103,10 +103,28 @@
         .eq('status', 'publicada')
         .lte('published_at', new Date().toISOString())
         .order('published_at', { ascending: false }),
+      supabase
+        .from('doctors')
+        .select('id,full_name,specialty,bio,photo_path,sort_order')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true }),
+      supabase
+        .from('doctor_hours')
+        .select('doctor_id,weekday,is_closed,opens_at,closes_at'),
+      supabase.from('clinic_hours').select('weekday,is_closed,opens_at,closes_at'),
     ]);
     for (const result of [settingsResult, servicesResult, blogResult]) {
       if (result.error) throw result.error;
     }
+    const doctorsError = doctorsResult.error || doctorHoursResult.error;
+    const hasDoctors = !doctorsError;
+    const clinicHours = {};
+    (clinicHoursResult.error ? [] : clinicHoursResult.data || []).forEach((h) => {
+      clinicHours[h.weekday] =
+        h.is_closed || !h.opens_at || !h.closes_at
+          ? null
+          : [String(h.opens_at).slice(0, 5), String(h.closes_at).slice(0, 5)];
+    });
 
     const row = settingsResult.data;
     const site = row
@@ -142,6 +160,7 @@
 
     return {
       site,
+      clinicHours,
       services: (servicesResult.data || []).map((service) => ({
         id: service.id,
         name: service.name,
@@ -164,6 +183,43 @@
           scheduled: localDate,
         };
       }),
+      doctors: (hasDoctors ? doctorsResult.data || [] : []).map((doctor) => {
+        const hoursByWeekday = {};
+        if (hasDoctors && !doctorHoursResult.error) {
+          (doctorHoursResult.data || [])
+            .filter((h) => h.doctor_id === doctor.id)
+            .forEach((h) => {
+              if (h.weekday === 1 || h.weekday === 6) {
+                hoursByWeekday[h.weekday] = {
+                  is_closed: h.is_closed,
+                  opens_at: h.opens_at,
+                  closes_at: h.closes_at,
+                };
+              }
+            });
+        }
+        const wd = hoursByWeekday[1];
+        const sat = hoursByWeekday[6];
+        const schedule = {
+          wd: !wd || wd.is_closed ? null : [String(wd.opens_at || '09:00').slice(0, 5), String(wd.closes_at || '19:00').slice(0, 5)],
+          sat: !sat || sat.is_closed ? null : [String(sat.opens_at || '09:00').slice(0, 5), String(sat.closes_at || '14:00').slice(0, 5)],
+        };
+        const hoursText = [
+          schedule.wd ? `Lun a Vie ${schedule.wd[0]}–${schedule.wd[1]}` : '',
+          schedule.sat ? `Sáb ${schedule.sat[0]}–${schedule.sat[1]}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return {
+          id: doctor.id,
+          name: doctor.full_name || '',
+          spec: doctor.specialty || '',
+          bio: doctor.bio || '',
+          img: publicAsset(supabase, 'clinic-gallery', doctor.photo_path),
+          hours: hoursText || 'Previa cita',
+          schedule,
+        };
+      }),
     };
   }
 
@@ -182,6 +238,88 @@
       avatar: publicAsset(supabase, 'profile-photos', row.avatar_path),
       cover: publicAsset(supabase, 'profile-covers', row.cover_path),
       bio: row.biografia_publica || '',
+    };
+  }
+
+  const TZ_OFFSET = '-06:00';
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function localDateTimeToIso(dateISO, timeHHMM) {
+    const date = String(dateISO || '').slice(0, 10);
+    const time = String(timeHHMM || '09:00').slice(0, 5);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    if (!/^\d{2}:\d{2}$/.test(time)) return null;
+    const dt = new Date(`${date}T${time}:00${TZ_OFFSET}`);
+    if (Number.isNaN(dt.getTime())) return null;
+    return dt.toISOString();
+  }
+
+  function dateBoundsUTC(dateISO) {
+    const date = String(dateISO || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const start = new Date(`${date}T00:00:00${TZ_OFFSET}`);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    if (Number.isNaN(start.getTime())) return null;
+    return { start, end };
+  }
+
+  function formatTimeHHMM(date) {
+    if (Number.isNaN(date.getTime())) return '09:00';
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  }
+
+  function mapAppointmentRow(row, profilesById = {}, servicesById = {}) {
+    const a = row || {};
+    const profile = a.profiles || profilesById[a.patient_id] || {};
+    const patient = Array.isArray(profile) ? profile[0] || {} : profile;
+    const service = a.services || servicesById[a.service_id] || {};
+    const svc = Array.isArray(service) ? service[0] || {} : service;
+    const start = a.starts_at ? new Date(a.starts_at) : null;
+    const validStart = start && !Number.isNaN(start.getTime()) ? start : null;
+    const date = validStart ? toLocalISODate(validStart.toISOString()) : '';
+    const time = validStart ? formatTimeHHMM(validStart) : '09:00';
+    return {
+      id: a.id,
+      userId: a.patient_id || null,
+      name: patient.full_name || patient.email || '',
+      phone: patient.phone || '',
+      email: patient.email || '',
+      serviceId: a.service_id || null,
+      service: svc.name || '',
+      doctorId: a.doctor_id || '',
+      doctor: 'Por asignar',
+      date,
+      time,
+      status: a.status || 'pendiente',
+      notes: a.patient_notes || '',
+      coupon: a.coupon_code || '',
+      price: a.price_at_booking === null || a.price_at_booking === undefined ? null : Number(a.price_at_booking),
+      survey: a.survey || null,
+      surveyDismissed: a.survey_dismissed === true,
+      createdAt: a.created_at ? new Date(a.created_at).getTime() : Date.now(),
+      updatedAt: a.updated_at ? new Date(a.updated_at).getTime() : Date.now(),
+    };
+  }
+
+  function mapWaitlistRow(row, profilesById = {}, servicesById = {}) {
+    const w = row || {};
+    const profile = w.profiles || profilesById[w.patient_id] || {};
+    const patient = Array.isArray(profile) ? profile[0] || {} : profile;
+    const service = w.services || servicesById[w.service_id] || {};
+    const svc = Array.isArray(service) ? service[0] || {} : service;
+    return {
+      id: w.id,
+      userId: w.patient_id || null,
+      name: w.patient_name || patient.full_name || '',
+      phone: w.phone || patient.phone || '',
+      serviceId: w.service_id || null,
+      service: svc.name || 'General',
+      date: w.preferred_date || '',
+      status: w.status || 'pendiente',
+      createdAt: w.created_at ? new Date(w.created_at).getTime() : Date.now(),
     };
   }
 
@@ -213,13 +351,43 @@
     if (code === 'user_already_exists' || msg.includes('already registered') || msg.includes('user already exists')) {
       return 'Ya existe una cuenta con ese correo.';
     }
-    if (code === 'weak_password' || msg.includes('weak password') || msg.includes('password')) {
+    if (code === 'weak_password' || msg.includes('weak password')) {
+      return 'La contraseña no cumple los requisitos de seguridad.';
+    }
+    if (code === 'same_password' || msg.includes('should be different')) {
+      return 'La nueva contraseña debe ser diferente a la actual.';
+    }
+    if (code === 'email_exists' || msg.includes('email exists')) {
+      return 'Ya existe una cuenta con ese correo.';
+    }
+    if (code === 'email_address_invalid' || msg.includes('invalid email') || msg.includes('unable to validate email')) {
+      return 'El correo electrónico no es válido.';
+    }
+    if (code === 'signup_disabled' || msg.includes('signups not allowed')) {
+      return 'El registro de nuevas cuentas está deshabilitado temporalmente.';
+    }
+    if (code === 'user_banned' || msg.includes('user is banned')) {
+      return 'Tu cuenta está suspendida. Contacta al consultorio.';
+    }
+    if (code === 'otp_expired' || msg.includes('link is invalid') || msg.includes('expired')) {
+      return 'El enlace de recuperación expiró o no es válido. Solicita uno nuevo.';
+    }
+    if (code === 'validation_failed' || msg.includes('password should be')) {
       return 'La contraseña no cumple los requisitos de seguridad.';
     }
     if (code === 'over_email_send_rate_limit' || msg.includes('rate limit') || msg.includes('too many requests')) {
       return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
     }
-    if (msg.includes('failed to fetch') || msg.includes('network')) {
+    if (code === '23505' || msg.includes('duplicate key')) {
+      return 'Ya existe un registro con esos datos.';
+    }
+    if (code === '23503' || msg.includes('violates foreign key')) {
+      return 'Algunos datos relacionados no son válidos en este momento.';
+    }
+    if (code === '42501' || msg.includes('row-level security') || msg.includes('permission denied')) {
+      return 'No tienes permisos para realizar esta operación.';
+    }
+    if (msg.includes('failed to fetch') || msg.includes('network') || msg.includes('fetch failed')) {
       return 'No se pudo conectar con el servidor. Revisa tu conexión a internet.';
     }
     return error?.message ? String(error.message) : 'Ocurrió un error inesperado. Inténtalo de nuevo.';
@@ -481,6 +649,186 @@
     return data?.session || null;
   }
 
+  async function getCurrentUser() {
+    const session = await getCurrentSession();
+    if (!session?.user) return null;
+    let profile = null;
+    try {
+      profile = await loadProfileById(session.user.id);
+    } catch (e) {}
+    if (profile) return profile;
+    return toLocalUser({
+      id: session.user.id,
+      email: session.user.email,
+      full_name: session.user.user_metadata?.name || '',
+      role: 'paciente',
+    });
+  }
+
+  async function resetPasswordForEmail(email) {
+    const cleanEmail = String(email || '')
+      .trim()
+      .toLowerCase();
+    if (!cleanEmail) throw new Error('Ingresa un correo válido.');
+    const redirectTo = `${String(global.location?.origin || '').replace(/\/$/, '')}/index.html`;
+    const supabase = await getClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: redirectTo || undefined,
+    });
+    if (error) throw new Error(mapAuthError(error));
+    return true;
+  }
+
+  async function updatePassword(newPassword) {
+    const supabase = await getClient();
+    const { error } = await supabase.auth.updateUser({ password: String(newPassword || '') });
+    if (error) throw new Error(mapAuthError(error));
+    return true;
+  }
+
+  async function updateEmail(newEmail) {
+    const cleanEmail = String(newEmail || '')
+      .trim()
+      .toLowerCase();
+    const supabase = await getClient();
+    const { data, error } = await supabase.auth.updateUser({ email: cleanEmail });
+    if (error) throw new Error(mapAuthError(error));
+    return data?.user || null;
+  }
+
+  async function onAuthStateChange(callback) {
+    const supabase = await getClient();
+    return supabase.auth.onAuthStateChange((event, session) => {
+      if (typeof callback === 'function') callback(event, session);
+    });
+  }
+
+  async function listMyAppointments(profileId) {
+    const supabase = await getClient();
+    const uid = profileId || (await getCurrentSession())?.user?.id;
+    if (!uid) return [];
+    const { data, error } = await supabase
+      .from('appointments')
+      .select('*, profiles!appointments_patient_id_fkey(id, full_name, email, phone), services(id, name)')
+      .eq('patient_id', uid)
+      .order('starts_at', { ascending: false });
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map((row) => mapAppointmentRow(row));
+  }
+
+  async function listAppointmentsByDate(dateISO) {
+    const supabase = await getClient();
+    const bounds = dateBoundsUTC(dateISO);
+    if (!bounds) return [];
+    const { data, error } = await supabase
+      .from('appointments')
+      .select('id, patient_id, service_id, doctor_id, starts_at, status')
+      .gte('starts_at', bounds.start.toISOString())
+      .lt('starts_at', bounds.end.toISOString())
+      .neq('status', 'cancelada');
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map((row) => mapAppointmentRow(row));
+  }
+
+  async function createAppointment({ serviceId, doctorId, date, time, notes, couponCode, priceAtBooking }) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id;
+    if (!uid) throw new Error('Inicia sesión como paciente para agendar una cita en línea.');
+    const startsAt = localDateTimeToIso(date, time);
+    if (!startsAt) throw new Error('La fecha u hora de la cita no es válida.');
+    const payload = {
+      patient_id: uid,
+      service_id: serviceId || null,
+      doctor_id: doctorId || null,
+      starts_at: startsAt,
+      status: 'pendiente',
+      patient_notes: String(notes || '').trim(),
+      coupon_code: couponCode ? String(couponCode).trim().toUpperCase() : null,
+    };
+    if (priceAtBooking !== null && priceAtBooking !== undefined && !Number.isNaN(Number(priceAtBooking))) {
+      payload.price_at_booking = Number(priceAtBooking);
+    }
+    const { data, error } = await supabase
+      .from('appointments')
+      .insert([payload])
+      .select('*, profiles!appointments_patient_id_fkey(id, full_name, email, phone), services(id, name)')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data ? mapAppointmentRow(data) : null;
+  }
+
+  async function rescheduleAppointment(appointmentId, { date, time, notes, serviceId, doctorId }) {
+    const supabase = await getClient();
+    if (!appointmentId) throw new Error('No se indicó la cita a reprogramar.');
+    const startsAt = localDateTimeToIso(date, time);
+    if (!startsAt) throw new Error('La fecha u hora de la cita no es válida.');
+    const updates = {
+      starts_at: startsAt,
+      status: 'pendiente',
+      updated_at: new Date().toISOString(),
+    };
+    if (notes !== undefined) updates.patient_notes = String(notes || '').trim();
+    if (serviceId !== undefined) updates.service_id = serviceId || null;
+    if (doctorId !== undefined) updates.doctor_id = doctorId || null;
+    const { data, error } = await supabase
+      .from('appointments')
+      .update(updates)
+      .eq('id', appointmentId)
+      .select('*, profiles!appointments_patient_id_fkey(id, full_name, email, phone), services(id, name)')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data ? mapAppointmentRow(data) : null;
+  }
+
+  async function cancelAppointment(appointmentId) {
+    const supabase = await getClient();
+    if (!appointmentId) throw new Error('No se indicó la cita a cancelar.');
+    const { data, error } = await supabase
+      .from('appointments')
+      .update({ status: 'cancelada', updated_at: new Date().toISOString() })
+      .eq('id', appointmentId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data ? mapAppointmentRow(data) : null;
+  }
+
+  async function createWaitlistEntry({ name, phone, serviceId, date }) {
+    const supabase = await getClient();
+    const session = await getCurrentSession();
+    const uid = session?.user?.id || null;
+    if (!uid) throw new Error('Inicia sesión como paciente para unirte a la lista de espera.');
+    const cleanName = String(name || '').trim();
+    const cleanPhone = String(phone || '').trim();
+    if (!cleanName || !cleanPhone) throw new Error('Completa nombre y teléfono para unirte a la lista de espera.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Selecciona una fecha para la lista de espera.');
+    const payload = {
+      patient_id: uid,
+      patient_name: cleanName,
+      phone: cleanPhone,
+      service_id: serviceId || null,
+      preferred_date: date,
+      status: 'pendiente',
+    };
+    const { data, error } = await supabase.from('appointment_waitlist').insert([payload]).select('*').maybeSingle();
+    if (error) throw new Error(mapAuthError(error));
+    return data ? mapWaitlistRow(data) : null;
+  }
+
+  async function listMyWaitlist(profileId) {
+    const supabase = await getClient();
+    const uid = profileId || (await getCurrentSession())?.user?.id;
+    if (!uid) return [];
+    const { data, error } = await supabase
+      .from('appointment_waitlist')
+      .select('*, services(id, name)')
+      .eq('patient_id', uid)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(mapAuthError(error));
+    return (data || []).map((row) => mapWaitlistRow(row));
+  }
+
   global.dataSupabase = Object.freeze({
     loadPublicSiteData,
     getPublicProfile,
@@ -492,5 +840,17 @@
     insertContactMessage,
     signOut,
     getCurrentSession,
+    getCurrentUser,
+    resetPasswordForEmail,
+    updatePassword,
+    updateEmail,
+    onAuthStateChange,
+    listMyAppointments,
+    listAppointmentsByDate,
+    createAppointment,
+    rescheduleAppointment,
+    cancelAppointment,
+    createWaitlistEntry,
+    listMyWaitlist,
   });
 })(window);

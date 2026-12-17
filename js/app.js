@@ -2383,6 +2383,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   completeLogin(u, remember);
 });
 let pending2FA = null;
+let pendingPasswordRecovery = false;
 $('#btnTwoFaOk').addEventListener('click', () => {
   if (!pending2FA) return;
   if (Date.now() > pending2FA.expiresAt) {
@@ -2539,15 +2540,33 @@ $('#registerForm').addEventListener('submit', async (e) => {
 });
 
 let forgotCode = null;
-$('#forgotForm').addEventListener('submit', (e) => {
+$('#forgotForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (window.DATA_BACKEND === 'supabase') {
-    toast('La recuperación de contraseña con Supabase aún no está habilitada en esta versión.', 'warn');
-    return;
-  }
   const email = $('#forgotEmail').value.trim().toLowerCase();
   if (!emailOk(email)) {
     toast('Ingresa un correo válido.', 'error');
+    return;
+  }
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.resetPasswordForEmail) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      await window.dataSupabase.resetPasswordForEmail(email);
+      closeModal('forgotModal');
+      toast(
+        'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.',
+        'success',
+        'fa-envelope'
+      );
+    } catch (error) {
+      toast(error?.message || 'No se pudo enviar el correo de recuperación.', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
     return;
   }
   const exists = DB.users.some((u) => u.email.toLowerCase() === email);
@@ -2564,13 +2583,29 @@ $('#forgotForm').addEventListener('submit', (e) => {
 });
 $('#forgotResetForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if ($('#forgotCodeInput').value.trim() !== forgotCode) {
-    toast('Código incorrecto.', 'error');
-    return;
-  }
   const np = $('#forgotNewPass').value;
   if (pwStrength(np) < 3) {
     toast('La contraseña debe ser más fuerte.', 'error');
+    return;
+  }
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.updatePassword) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      await window.dataSupabase.updatePassword(np);
+      $('#forgotResetForm').reset();
+      $('#forgotResetForm').style.display = 'none';
+      closeModal('forgotModal');
+      toast('Contraseña actualizada. Ya puedes iniciar sesión.', 'success');
+    } catch (error) {
+      toast(error?.message || 'No se pudo actualizar la contraseña.', 'error');
+    }
+    return;
+  }
+  if ($('#forgotCodeInput').value.trim() !== forgotCode) {
+    toast('Código incorrecto.', 'error');
     return;
   }
   const u = DB.users.find((x) => x.email.toLowerCase() === $('#forgotEmail').value.trim().toLowerCase());
@@ -2590,6 +2625,7 @@ $('#forgotResetForm').addEventListener('submit', async (e) => {
 function completeLogin(u, remember = true) {
   setSession(u, remember);
   currentUser = u;
+  supabaseApptsLoadedFor = null;
   updateNav();
   renderNotifs();
   log(`Inicio de sesión: ${u.name} (${u.role})`);
@@ -2633,8 +2669,12 @@ function checkPendingSurvey() {
 function logout(expired) {
   if (window.DATA_BACKEND === 'supabase') {
     try {
-      window.dataSupabase?.signOut?.();
+      void Promise.resolve(window.dataSupabase?.signOut?.()).catch(() => {});
     } catch (e) {}
+    DB.appointments = [];
+    supabaseApptsLoadedFor = null;
+    supabaseDayAppts = [];
+    supabaseDayApptsKey = '';
   }
   clearSession();
   currentUser = null;
@@ -3859,6 +3899,28 @@ function deletePhoto(id) {
 /* --- Citas --- */
 let apptTime = null,
   editingApptId = null;
+let supabaseDayAppts = [];
+let supabaseDayApptsKey = '';
+let supabaseDayApptsPromise = null;
+let supabaseApptsLoadedFor = null;
+let supabaseApptsLoading = false;
+
+async function loadSupabasePatientAppointments() {
+  if (window.DATA_BACKEND !== 'supabase' || !currentUser) return;
+  if (!window.dataSupabase?.listMyAppointments) return;
+  supabaseApptsLoading = true;
+  const uid = currentUser.id;
+  try {
+    const rows = await window.dataSupabase.listMyAppointments(uid);
+    DB.appointments = Array.isArray(rows) ? rows : [];
+    supabaseApptsLoadedFor = uid;
+  } catch (error) {
+    console.warn('No se pudieron cargar las citas del paciente:', error);
+  } finally {
+    supabaseApptsLoading = false;
+  }
+}
+
 function openAppt(serviceId, coupon, prefill) {
   editingApptId = prefill?.id || null;
   apptTime = prefill?.time || null;
@@ -3894,18 +3956,26 @@ function openAppt(serviceId, coupon, prefill) {
 }
 $('#apDate').addEventListener('change', renderSlots);
 $('#apDoctor').addEventListener('change', renderSlots);
-function renderSlots() {
-  const date = $('#apDate').value,
-    docId = $('#apDoctor').value,
-    grid = $('#apSlots');
-  const prevTime = apptTime;
-  apptTime = null;
-  grid.innerHTML = '';
-  if (!date) {
-    $('#apSlotsHint').textContent = 'Selecciona una fecha para ver los horarios.';
-    $('#btnWaitlist').style.display = 'none';
-    return;
-  }
+
+function slotCapacityFor(docId) {
+  const maxPerHour = Math.max(1, +(DB.settings.maxPerHour || 1));
+  return docId ? maxPerHour : maxPerHour * Math.max(1, DB.doctors.length || 1);
+}
+
+function countBookedForSlot(date, time, docId, list, ignoreId) {
+  return (list || []).filter(
+    (a) =>
+      a.date === date &&
+      a.time === time &&
+      a.status !== 'cancelada' &&
+      a.id !== ignoreId &&
+      (!docId || !a.doctorId || a.doctorId === docId)
+  ).length;
+}
+
+function paintSlots(date, docId, prevTime) {
+  const grid = $('#apSlots');
+  if (!grid) return;
   const dow = new Date(date + 'T12:00:00').getDay();
   const wh = DB.settings.workHours[dow];
   if (!wh || DB.settings.holidays.includes(date)) {
@@ -3937,19 +4007,21 @@ function renderSlots() {
     slots = [];
   for (let m = startM; m + block <= endM; m += block)
     slots.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
-  const maxPerHour = Math.max(1, +(DB.settings.maxPerHour || 1));
-  const capacity = docId ? maxPerHour : maxPerHour * Math.max(1, DB.doctors.length);
-  const dayAppts = DB.appointments.filter(
-    (a) =>
-      a.date === date &&
-      a.status !== 'cancelada' &&
-      a.id !== editingApptId &&
-      (!docId || a.doctorId === docId || !a.doctorId)
-  );
+  const capacity = slotCapacityFor(docId);
+  const isSupabase = window.DATA_BACKEND === 'supabase';
+  const dayAppts = isSupabase
+    ? supabaseDayAppts.filter((a) => a.date === date && a.id !== editingApptId)
+    : DB.appointments.filter(
+        (a) =>
+          a.date === date &&
+          a.status !== 'cancelada' &&
+          a.id !== editingApptId &&
+          (!docId || a.doctorId === docId || !a.doctorId)
+      );
   let anyFree = false;
   grid.innerHTML = slots
     .map((t) => {
-      const count = dayAppts.filter((a) => a.time === t).length;
+      const count = countBookedForSlot(date, t, docId, dayAppts, editingApptId);
       const free = count < capacity;
       if (free) anyFree = true;
       return `<button type="button" class="slot" data-t="${t}" ${free ? '' : 'disabled'}>${t}</button>`;
@@ -3974,6 +4046,53 @@ function renderSlots() {
     : 'No hay horarios disponibles este día. Puedes apuntarte a la lista de espera.';
   $('#btnWaitlist').style.display = !anyFree && DB.settings.modules.waitlist ? '' : 'none';
 }
+
+function renderSlots() {
+  const date = $('#apDate').value,
+    docId = $('#apDoctor').value,
+    grid = $('#apSlots');
+  const prevTime = apptTime;
+  apptTime = null;
+  grid.innerHTML = '';
+  if (!date) {
+    $('#apSlotsHint').textContent = 'Selecciona una fecha para ver los horarios.';
+    $('#btnWaitlist').style.display = 'none';
+    return;
+  }
+  if (window.DATA_BACKEND === 'supabase') {
+    const key = `${date}|${docId}`;
+    if (supabaseDayApptsKey !== key) {
+      supabaseDayAppts = [];
+      supabaseDayApptsKey = key;
+      supabaseDayApptsPromise = null;
+    }
+    if (!supabaseDayApptsPromise) {
+      supabaseDayApptsPromise = window.dataSupabase
+        .listAppointmentsByDate(date)
+        .then((rows) => {
+          if (supabaseDayApptsKey === key) supabaseDayAppts = rows || [];
+        })
+        .catch((error) => {
+          console.warn('No se pudo consultar la disponibilidad de citas:', error);
+        })
+        .finally(() => {
+          supabaseDayApptsPromise = null;
+        });
+    }
+    grid.innerHTML =
+      '<p style="grid-column:1/-1; color:var(--muted); font-size:.88rem; margin:0;">Consultando horarios disponibles…</p>';
+    $('#apSlotsHint').textContent = '';
+    $('#btnWaitlist').style.display = 'none';
+    const currentDate = date;
+    const currentDoc = docId;
+    supabaseDayApptsPromise.then(() => {
+      if ($('#apDate').value !== currentDate || $('#apDoctor').value !== currentDoc) return;
+      paintSlots(currentDate, currentDoc, prevTime);
+    });
+    return;
+  }
+  paintSlots(date, docId, prevTime);
+}
 function notifyWaitlistForSlot(appt) {
   if (!appt || !DB.waitlist.length) return;
   const matches = DB.waitlist.filter((w) => w.date === appt.date);
@@ -3993,11 +4112,7 @@ function notifyWaitlistForSlot(appt) {
     );
   }
 }
-$('#btnWaitlist').addEventListener('click', () => {
-  if (window.DATA_BACKEND === 'supabase') {
-    toast('La lista de espera con Supabase aún no está habilitada en esta versión.', 'warn');
-    return;
-  }
+$('#btnWaitlist').addEventListener('click', async () => {
   const name = $('#apName').value.trim(),
     phone = $('#apPhone').value.trim(),
     date = $('#apDate').value;
@@ -4006,6 +4121,33 @@ $('#btnWaitlist').addEventListener('click', () => {
     return;
   }
   const svc = DB.services.find((s) => s.id === $('#apService').value);
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!currentUser) {
+      toast('Inicia sesión como paciente para unirte a la lista de espera.', 'warn');
+      return;
+    }
+    if (!window.dataSupabase?.createWaitlistEntry) {
+      toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+      return;
+    }
+    try {
+      const entry = await window.dataSupabase.createWaitlistEntry({
+        name,
+        phone,
+        serviceId: svc?.id || null,
+        date,
+      });
+      if (!entry) {
+        toast('No se pudo registrar tu solicitud en la lista de espera. Inténtalo de nuevo.', 'error');
+        return;
+      }
+      closeModal('apptModal');
+      toast('Te unimos a la lista de espera. Te avisaremos cuando se libere un horario.', 'success');
+    } catch (error) {
+      toast(error?.message || 'No se pudo unir a la lista de espera. Inténtalo de nuevo.', 'error');
+    }
+    return;
+  }
   DB.waitlist.unshift({
     id: uid(),
     userId: currentUser?.id || null,
@@ -4020,15 +4162,10 @@ $('#btnWaitlist').addEventListener('click', () => {
   closeModal('apptModal');
   toast('Te unimos a la lista de espera. Te avisaremos cuando se libere un horario.', 'success');
 });
-$('#apptForm').addEventListener('submit', (e) => {
+$('#apptForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('#apError');
   err.style.display = 'none';
-  if (window.DATA_BACKEND === 'supabase') {
-    err.textContent = 'Las citas en línea con Supabase aún no están habilitadas. Contáctanos por teléfono o WhatsApp.';
-    err.style.display = 'block';
-    return;
-  }
   const name = $('#apName').value.trim(),
     phone = $('#apPhone').value.trim(),
     email = $('#apEmail').value.trim().toLowerCase(),
@@ -4084,6 +4221,81 @@ $('#apptForm').addEventListener('submit', (e) => {
     status: 'pendiente',
   };
   const wasEdit = !!editingApptId;
+  if (window.DATA_BACKEND === 'supabase') {
+    if (!window.dataSupabase?.createAppointment) {
+      err.textContent = 'No se pudo inicializar la conexión segura. Recarga la página.';
+      err.style.display = 'block';
+      return;
+    }
+    if (!currentUser) {
+      err.textContent = 'Inicia sesión como paciente para agendar una cita en línea.';
+      err.style.display = 'block';
+      return;
+    }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const svcId = $('#apService').value || null;
+      const docId = $('#apDoctor').value || null;
+      if (wasEdit) {
+        const updated = await window.dataSupabase.rescheduleAppointment(editingApptId, {
+          date,
+          time: apptTime,
+          notes,
+          serviceId: svcId,
+          doctorId: docId,
+        });
+        if (!updated) {
+          err.textContent = 'No se pudo reprogramar la cita. Inténtalo de nuevo.';
+          err.style.display = 'block';
+          return;
+        }
+        DB.appointments = DB.appointments.map((a) => (a.id === updated.id ? updated : a));
+      } else {
+        const created = await window.dataSupabase.createAppointment({
+          serviceId: svcId,
+          doctorId: docId,
+          date,
+          time: apptTime,
+          notes,
+          couponCode: validCoupon ? validCoupon.code : null,
+          priceAtBooking: Number(svc?.price) > 0 ? estPrice : null,
+        });
+        if (!created) {
+          err.textContent = 'No se pudo registrar la cita. Inténtalo de nuevo.';
+          err.style.display = 'block';
+          return;
+        }
+        DB.appointments.unshift(created);
+      }
+      supabaseDayApptsKey = '';
+      supabaseDayAppts = [];
+      editingApptId = null;
+      $('#apptForm').style.display = 'none';
+      $('#apptSuccess').style.display = 'block';
+      $('#apptSummary').innerHTML = `
+        <div class="summary-row"><span>Paciente</span><b>${esc(name)}</b></div>
+        <div class="summary-row"><span>Servicio</span><b>${esc(data.service)}</b></div>
+        <div class="summary-row"><span>Doctor(a)</span><b>${esc(data.doctor)}</b></div>
+        <div class="summary-row"><span>Fecha y hora</span><b>${fmtDate(date)} · ${esc(apptTime)} h</b></div>
+        ${validCoupon ? `<div class="summary-row"><span>Cupón / Promo</span><b>${esc(validCoupon.code)} (${validCoupon.fixedPrice !== undefined ? 'tarifa ' + money(validCoupon.fixedPrice) : validCoupon.pct === 100 ? 'GRATIS' : '−' + validCoupon.pct + '%'})</b></div>` : ''}
+        ${estPrice ? `<div class="summary-row"><span>Costo estimado</span><b>${money(estPrice)}</b></div>` : ''}
+        <div class="summary-row" style="border:none;"><span>Estado</span><span class="status-badge st-pendiente">Pendiente de confirmación</span></div>`;
+      $('#apptWaBtn').href =
+        `https://wa.me/${DB.settings.whatsapp}?text=${encodeURIComponent(`Hola, soy ${name}. Acabo de ${wasEdit ? 'reprogramar' : 'agendar'} una cita de ${data.service} para el ${fmtDate(date)} a las ${apptTime} h.${validCoupon ? ' Cupón: ' + validCoupon.code + '.' : ''} Mi teléfono es ${phone}.`)}`;
+      if (currentUser?.role === 'paciente') {
+        await loadSupabasePatientAppointments();
+        renderPatient();
+      }
+      toast(wasEdit ? 'Cita reprogramada.' : 'Cita agendada. Te confirmaremos en breve.', 'success');
+    } catch (error) {
+      err.textContent = error?.message || 'No se pudo guardar la cita. Inténtalo de nuevo.';
+      err.style.display = 'block';
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+    return;
+  }
   let appt = editingApptId ? DB.appointments.find((a) => a.id === editingApptId) : null;
   if (appt) {
     data.userId = appt.userId || currentUser?.id || null;
@@ -4143,6 +4355,14 @@ function renderCitas(u) {
   const mine = DB.appointments
     .filter((a) => a.userId === u.id)
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  if (window.DATA_BACKEND === 'supabase' && supabaseApptsLoadedFor !== u.id && !supabaseApptsLoading) {
+    $('#citasList').innerHTML =
+      '<div class="empty"><i class="fa-solid fa-spinner fa-spin"></i><b>Cargando tus citas…</b></div>';
+    loadSupabasePatientAppointments().then(() => {
+      if (currentUser && currentUser.role === 'paciente') renderPatient();
+    });
+    return;
+  }
   const upcoming = mine.filter((a) => a.date >= dISO(0) && ['pendiente', 'confirmada'].includes(a.status));
   const past = mine.filter((a) => !upcoming.includes(a));
   // Recordatorio limpieza 6 meses
@@ -4178,9 +4398,30 @@ function renderCitas(u) {
       : '');
 }
 function cancelAppt(id) {
-  confirmAction('Cancelar cita', '¿Seguro que quieres cancelar esta cita?', () => {
+  confirmAction('Cancelar cita', '¿Seguro que quieres cancelar esta cita?', async () => {
     const a = DB.appointments.find((x) => x.id === id);
     if (!a) return;
+    if (window.DATA_BACKEND === 'supabase') {
+      if (!window.dataSupabase?.cancelAppointment) {
+        toast('No se pudo inicializar la conexión segura. Recarga la página.', 'error');
+        return;
+      }
+      try {
+        const updated = await window.dataSupabase.cancelAppointment(id);
+        if (!updated) {
+          toast('No se pudo cancelar la cita. Inténtalo de nuevo.', 'error');
+          return;
+        }
+        a.status = 'cancelada';
+        supabaseDayApptsKey = '';
+        supabaseDayAppts = [];
+        renderPatient();
+        toast('Cita cancelada.', 'info');
+      } catch (error) {
+        toast(error?.message || 'No se pudo cancelar la cita. Inténtalo de nuevo.', 'error');
+      }
+      return;
+    }
     a.status = 'cancelada';
     saveDB();
     DB.users
@@ -4439,6 +4680,23 @@ $('#securitySettingsForm').addEventListener('submit', async (e) => {
   }
   if (ne && !emailOk(ne)) {
     toast('Correo no válido.', 'error');
+    return;
+  }
+  if (window.DATA_BACKEND === 'supabase') {
+    try {
+      if (np) await window.dataSupabase.updatePassword(np);
+      if (ne && ne !== String(u.email || '').toLowerCase()) await window.dataSupabase.updateEmail(ne);
+      $('#cfgNewPass').value = '';
+      $('#cfgUsername').value = ne || u.email;
+      toast(
+        ne && ne !== String(u.email || '').toLowerCase()
+          ? 'Revisa tu correo para confirmar el nuevo correo electrónico.'
+          : 'Datos de seguridad actualizados.',
+        'success'
+      );
+    } catch (error) {
+      toast(error?.message || 'No se pudieron guardar los cambios de seguridad.', 'error');
+    }
     return;
   }
   if (ne && DB.users.some((x) => x.id !== u.id && x.email.toLowerCase() === ne)) {
@@ -7695,9 +7953,48 @@ async function changeAdminPass() {
       }
       DB.services = Array.isArray(publicData.services) ? publicData.services : [];
       DB.blog = Array.isArray(publicData.blog) ? publicData.blog : [];
+      if (Array.isArray(publicData.doctors)) DB.doctors = publicData.doctors;
+      if (publicData.clinicHours && typeof publicData.clinicHours === 'object') {
+        const hours = {};
+        let anyOpen = false;
+        for (let d = 0; d < 7; d++) {
+          hours[d] = Array.isArray(publicData.clinicHours[d]) ? publicData.clinicHours[d] : null;
+          if (hours[d]) anyOpen = true;
+        }
+        if (!anyOpen) {
+          for (let d = 1; d <= 5; d++) hours[d] = ['09:00', '19:00'];
+          hours[6] = ['09:00', '14:00'];
+        }
+        DB.settings.workHours = hours;
+      }
+      if (!DB.settings.modules) DB.settings.modules = {};
+      DB.settings.modules.waitlist = true;
+      ensureDBDefaults();
     } catch (error) {
       console.error('No se pudo cargar el contenido público de Supabase:', error);
       toast('No se pudo conectar con Supabase. Revisa la URL, la clave y las políticas de lectura.', 'error');
+    }
+    try {
+      const restored = await window.dataSupabase?.getCurrentUser?.();
+      if (restored && !restored.suspended) {
+        setSession(restored, true);
+        currentUser = restored;
+      } else {
+        clearSession();
+        currentUser = null;
+      }
+      const hash = String(location.hash || '');
+      const isRecoveryHash = /(?:^|[#&])type=recovery(?:&|$)/.test(hash);
+      if (isRecoveryHash && restored) {
+        pendingPasswordRecovery = true;
+        try {
+          history.replaceState(null, '', location.pathname + location.search);
+        } catch (e) {}
+      }
+    } catch (error) {
+      console.error('No se pudo restaurar la sesión de Supabase:', error);
+      clearSession();
+      currentUser = null;
     }
   }
   applySettings();
@@ -7713,7 +8010,26 @@ async function changeAdminPass() {
   renderNotifs();
   checkReminders();
   if (window.DATA_BACKEND === 'supabase') {
-    showView('public');
+    if (currentUser?.role === 'paciente') {
+      await loadSupabasePatientAppointments();
+    }
+    if (pendingPasswordRecovery) {
+      pendingPasswordRecovery = false;
+      openModal('forgotModal');
+      $('#forgotResetForm').style.display = 'block';
+      const resetEmail = currentUser?.email || '';
+      if (resetEmail) {
+        $('#forgotEmail').value = resetEmail;
+        $('#forgotUsername').value = resetEmail;
+      }
+      toast('Escribe tu nueva contraseña para completar la recuperación.', 'info');
+    } else if (currentUser) {
+      if (currentUser.role === 'paciente') {
+        showView('patient');
+        renderPatient();
+        checkPendingSurvey();
+      } else openPanel();
+    } else showView('public');
   } else if (!DB.users.some((user) => user.role === 'admin')) {
     clearSession();
     currentUser = null;
